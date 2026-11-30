@@ -187,7 +187,8 @@
       h += '<label class="full">ลิงก์โพสต์ หรือเลขโพสต์<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.post) + '" placeholder="เช่น https://www.facebook.com/…/posts/122… หรือ 122101179657330415" oninput="adCreateV2.set(\'post\',this.value,1)"><span class="ac-hint">' + (S.post ? (ps ? 'จะใช้โพสต์ ' + esc(ps) : '<b style="color:#B91C1C">อ่านเลขโพสต์ไม่ได้</b> — ลิงก์แบบ pfbid ใช้ไม่ได้ ให้กด ⋯ ที่โพสต์ → คัดลอกลิงก์ หรือใช้เลขโพสต์จากชื่อแคมเปญเดิม') : 'โพสต์ต้องอยู่ในเพจที่เลือก') + '</span></label>';
     } else {
       h += '<div class="full ac-warn">⚠ อัปคลิป/รูปใหม่ใช้ได้เมื่อแอปของเฟส (Edwold Willcotts Token / NayTam) <b>เปิดเป็นสาธารณะ (Live)</b> แล้ว — ตอนนี้แอปยังอยู่โหมดพัฒนา Facebook จะไม่ให้สร้างโฆษณาจากไฟล์ใหม่ (อัปไฟล์ได้ แต่สร้างครีเอทีฟไม่ผ่าน)</div>';
-      h += '<label class="full">' + (S.src === 'video' ? 'ไฟล์คลิป (mp4/mov)' : 'ไฟล์รูป (jpg/png)') + '<input type="file"' + (dis ? ' disabled' : '') + ' accept="' + (S.src === 'video' ? 'video/*' : 'image/*') + '" onchange="adCreateV2.file(this)"><span class="ac-hint">' + (S.file ? esc(S.file.name) + ' · ' + (S.file.size / 1048576).toFixed(1) + ' MB' + (S.src === 'video' && S.file.size > 200 * 1048576 ? ' · <b style="color:#B45309">ไฟล์ใหญ่ อัปนาน แนะนำย่อก่อน</b>' : '') : 'ยังไม่ได้เลือกไฟล์') + ' · โพสต์แบบไม่ขึ้นหน้าเพจ · ปุ่ม "ส่งข้อความ" ไป Messenger</span></label>';
+      h += '<label class="full">' + (S.src === 'video' ? 'ไฟล์คลิป (mp4/mov)' : 'ไฟล์รูป (jpg/png)') + '<input type="file"' + (dis ? ' disabled' : '') + (S.file ? ' style="color:transparent"' : '') + ' title="เลือกไฟล์ใหม่" accept="' + (S.src === 'video' ? 'video/*' : 'image/*') + '" onchange="adCreateV2.file(this)"><span class="ac-hint">' + (S.file ? '<b style="color:#15803D">✓ เลือกไฟล์แล้ว:</b> ' + esc(S.file.name) + ' · ' + (S.file.size / 1048576).toFixed(1) + ' MB' + (S.src === 'video' && S.file.size > 200 * 1048576 ? ' · <b style="color:#B45309">ไฟล์ใหญ่ อัปนาน แนะนำย่อก่อน</b>' : '') : 'ยังไม่ได้เลือกไฟล์') + ' · โพสต์แบบไม่ขึ้นหน้าเพจ · ปุ่ม "ส่งข้อความ" ไป Messenger</span></label>';
+      if (S.file && S.fileUrl) h += '<div class="full ac-pv">' + (S.src === 'video' ? '<video src="' + S.fileUrl + '" controls muted playsinline preload="metadata"></video>' : '<img src="' + S.fileUrl + '" alt="">') + '<div class="ac-hint">พรีวิวไฟล์ในเครื่อง · ระบบจะอัปขึ้น Facebook ตอนกด <b>สร้าง</b> (มีแถบ % ให้ดูด้านล่าง)</div></div>';
       h += '<label class="full">แคปชัน<textarea rows="5"' + (dis ? ' disabled' : '') + ' oninput="adCreateV2.set(\'msg\',this.value,1)" placeholder="ข้อความโฆษณา">' + esc(S.msg) + '</textarea></label>';
       h += '<label class="full">หัวข้อ (ไม่บังคับ)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.head) + '" oninput="adCreateV2.set(\'head\',this.value,1)"></label>';
     }
@@ -217,7 +218,7 @@
     if (k === 'fb') { S.page = ''; var f = curFb(); var pg = f ? (f.pages || []).filter(function (p) { return p.ads; })[0] : null; S.page = pg ? pg.id : ''; S.tplsFor = ''; pickAct(); }
     if (k === 'page') { S.tplsFor = ''; pickAct(); }
     if (k === 'act') { loadTpls(); }
-    if (k === 'src') { S.file = null; }
+    if (k === 'src') { S.file = null; S.fileUrl = ''; }
     savePrefs();
     if (quiet && (k === 'post' || k === 'msg' || k === 'head' || k === 'base' || k === 'ageMin' || k === 'ageMax' || k === 'budget')) { clearTimeout(set.t); set.t = setTimeout(render, k === 'msg' ? 600 : 250); return; }
     render();
@@ -229,7 +230,7 @@
     var it = el || document.getElementById('sb-adcreate'); if (it) it.classList.add('active');
     window.scrollTo(0, 0); render(); load();
   }
-  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { S.file = inp.files && inp.files[0] || null; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, reset: function () { S.done = false; S.log = []; S.file = null; S.post = ''; render(); } };
+  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { if (S.fileUrl) { try { URL.revokeObjectURL(S.fileUrl); } catch (e) {} } S.file = inp.files && inp.files[0] || null; S.fileUrl = S.file ? URL.createObjectURL(S.file) : ''; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, reset: function () { S.done = false; S.log = []; S.file = null; S.post = ''; render(); } };
   function place(item) { var a = document.getElementById('sb-alert'); if (a && item.nextSibling !== a) a.parentNode.insertBefore(item, a); }
   function install() {
     var anchor = document.getElementById('sb-alert'), wrap = document.querySelector('.content-wrap');
@@ -256,7 +257,7 @@
     '.ac-log{margin-top:12px;font-size:13px;line-height:1.7}.ac-log .ok{color:#15803D}.ac-log .bad{color:#B91C1C}',
     '.ac-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.ac-btn{background:#1877F2;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;text-decoration:none}.ac-btn:disabled{opacity:.6}.ac-btn.ghost{background:#fff;color:#1877F2;border:1px solid #1877F2}',
     '.ac-note{border-radius:10px;padding:10px 14px;font-size:14px}.ac-note.bad{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}',
-    '.ac-foot-note{font-size:12px;color:#64748B}.ac-warn{grid-column:1/-1;background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:10px;padding:9px 12px;font-size:12.5px}',
+    '.ac-foot-note{font-size:12px;color:#64748B}.ac-pv{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}.ac-pv video,.ac-pv img{max-width:320px;max-height:360px;border-radius:10px;background:#000;border:1px solid #E5E7EB}.ac-warn{grid-column:1/-1;background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:10px;padding:9px 12px;font-size:12.5px}',
     '@media(max-width:720px){.ac-g{grid-template-columns:1fr}.ac-wrap{padding:16px}}'
   ].join('\n');
   document.head.appendChild(css);
