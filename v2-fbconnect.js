@@ -5,7 +5,7 @@
   if (window.fbConnectV2) return;
   var API = 'https://richbiotech-fb-proxy.ads02.workers.dev/_fb/';
   var NEED = ['ads_management', 'ads_read', 'business_management', 'pages_show_list', 'pages_read_engagement', 'pages_manage_ads'];
-  var S = { list: null, err: '', msg: '', busy: false, open: {}, me: '', admin: false, now: 0 };
+  var S = { apps: [], pick: false, list: null, err: '', msg: '', busy: false, open: {}, me: '', admin: false, now: 0 };
   function tok() { try { return localStorage.getItem('rb_auth_token'); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function post(p, body) { body = body || {}; body.token = tok(); return fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
@@ -22,37 +22,40 @@
     post('list').then(function (j) {
       S.busy = false;
       if (j.error) { S.err = j.error === 'auth' ? 'กรุณาล็อกอินแดชบอร์ดใหม่' : j.error; S.list = []; }
-      else { S.err = ''; S.list = j.list || []; S.me = j.me; S.admin = j.admin; S.now = j.now; }
+      else { S.err = ''; S.list = j.list || []; S.apps = j.apps || []; S.me = j.me; S.admin = j.admin; S.now = j.now; }
       render();
     }).catch(function () { S.busy = false; S.err = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; render(); });
   }
-  function connect(btn) {
+  function connect(btn, app) {
+    if (app === undefined && S.apps.length > 1) { S.pick = !S.pick; render(); return; }
     if (btn) { btn.disabled = true; btn.textContent = 'กำลังเปิด Facebook…'; }
-    post('start').then(function (j) {
+    post('start', { app: app || '' }).then(function (j) {
       if (j.url) { location.href = j.url; return; }
       S.err = j.error || 'เริ่มเชื่อมไม่สำเร็จ'; render();
     }).catch(function () { S.err = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; render(); });
   }
   function refresh(id, btn) { if (btn) { btn.disabled = true; btn.textContent = 'กำลังตรวจ…'; } post('refresh', { id: id }).then(function (j) { S.msg = j.ok ? 'ตรวจแล้ว ข้อมูลเป็นปัจจุบัน' : (j.error || (j.item && j.item.broken) || 'ตรวจไม่สำเร็จ'); load(); }); }
   function remove(id, name) { if (!confirm('ยกเลิกการเชื่อมเฟส "' + name + '" ?\nระบบจะลบ token ของเฟสนี้ทิ้งทันที (ต้องกดเชื่อมใหม่ถ้าจะใช้อีก)')) return; post('remove', { id: id }).then(function (j) { S.msg = j.ok ? 'ยกเลิกการเชื่อม "' + name + '" แล้ว' : (j.error || 'ไม่สำเร็จ'); load(); }); }
+  function appLabel(k) { var a = S.apps.filter(function (x) { return x.key === (k || ''); })[0]; return a ? a.label : (k || 'Edwold Willcotts'); }
   function render() {
     var el = document.getElementById('fbcInner'); if (!el) return;
     var h = '<div class="fbc-wrap"><div class="fbc-head"><div><h1>เชื่อมเฟสบุ๊ค</h1><div class="fbc-hsub">ล็อกอินเฟสบุ๊คให้แดชบอร์ดใช้สิทธิ์ของเฟสนั้น (สำหรับรุมยิง / สร้างโฆษณา) · ระบบไม่เห็นรหัสผ่าน · token เก็บแบบเข้ารหัสบนเซิร์ฟเวอร์ ไม่แสดงในหน้าเว็บ</div></div>' +
       '<button class="fbc-btn" onclick="fbConnectV2.connect(this)">+ เชื่อมเฟส</button></div>';
+    if (S.pick) h += '<div class="fbc-card fbc-pick"><b>เลือกแอปที่จะใช้เชื่อม</b> <span class="fbc-sub">เลือกแอปของ Business ที่เฟสนั้นอยู่ (เฟสต้องเป็นแอดมิน/นักพัฒนา/ผู้ทดสอบของแอปนั้น) · Chrome ต้องล็อกอินเฟสที่จะเชื่อมอยู่</span><div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">' + S.apps.map(function (a) { return '<button class="fbc-btn" onclick="fbConnectV2.connect(this,\'' + esc(a.key) + '\')">แอป ' + esc(a.label) + '</button>'; }).join('') + '</div></div>';
     if (S.msg) h += '<div class="fbc-note ok">' + esc(S.msg) + '</div>';
     if (S.err) h += '<div class="fbc-note bad">' + esc(S.err) + '</div>';
     if (S.list === null || S.busy && !S.list) h += '<div class="fbc-card">กำลังโหลด…</div>';
-    else if (!S.list.length) h += '<div class="fbc-card fbc-empty">ยังไม่มีเฟสที่เชื่อม — กด <b>+ เชื่อมเฟส</b> แล้วล็อกอิน Facebook ในหน้าที่เปิดขึ้นมา<br><span class="fbc-sub">ช่วงทดสอบ: เฟสต้องเป็นผู้ทดสอบ/นักพัฒนาของแอป "Edwold Willcotts Token" ก่อน</span></div>';
+    else if (!S.list.length) h += '<div class="fbc-card fbc-empty">ยังไม่มีเฟสที่เชื่อม — กด <b>+ เชื่อมเฟส</b> แล้วล็อกอิน Facebook ในหน้าที่เปิดขึ้นมา<br><span class="fbc-sub">ช่วงทดสอบ: เฟสต้องเป็นแอดมิน/นักพัฒนา/ผู้ทดสอบของแอปที่เลือกก่อน</span></div>';
     else {
       h += '<div class="fbc-card"><table class="fbc-t"><thead><tr><th>เฟส</th><th>เชื่อมโดย</th><th>วันหมดอายุ</th><th>สิทธิ์</th><th class="n">เพจที่ยิงได้</th><th class="n">บัญชีโฆษณา</th><th></th></tr></thead><tbody>';
       S.list.forEach(function (x) {
         var miss = NEED.filter(function (p) { return (x.scopes || []).indexOf(p) < 0; });
         var pg = (x.pages || []).filter(function (p) { return p.ads; }).length;
         var op = !!S.open[x.id];
-        h += '<tr><td><b>' + esc(x.name) + '</b><div class="fbc-sub">ID ' + esc(x.id) + '</div></td><td>' + esc(x.by || '–') + '<div class="fbc-sub">' + thd(x.at) + '</div></td><td>' + expCell(x) + '</td>' +
+        h += '<tr><td><b>' + esc(x.name) + '</b><div class="fbc-sub">ID ' + esc(x.id) + '</div><div class="fbc-sub">ผ่านแอป ' + esc(appLabel(x.app)) + '</div></td><td>' + esc(x.by || '–') + '<div class="fbc-sub">' + thd(x.at) + '</div></td><td>' + expCell(x) + '</td>' +
           '<td>' + (miss.length ? '<span class="fbc-pill warn">ขาด ' + miss.length + '</span><div class="fbc-sub">' + esc(miss.join(', ')) + '</div>' : '<span class="fbc-pill ok">ครบ</span>') + '</td>' +
           '<td class="n">' + pg + ' / ' + (x.pages || []).length + '</td><td class="n">' + (x.adaccounts || []).length + '</td>' +
-          '<td class="fbc-act"><button onclick="fbConnectV2.toggle(\'' + esc(x.id) + '\')">' + (op ? 'ซ่อน' : 'ดูเพจ/บัญชี') + '</button><button onclick="fbConnectV2.refresh(\'' + esc(x.id) + '\',this)">ตรวจใหม่</button><button onclick="fbConnectV2.connect(this)">เชื่อมใหม่</button><button class="del" onclick="fbConnectV2.remove(\'' + esc(x.id) + '\',\'' + esc(String(x.name).replace(/'/g, '')) + '\')">ยกเลิก</button></td></tr>';
+          '<td class="fbc-act"><button onclick="fbConnectV2.toggle(\'' + esc(x.id) + '\')">' + (op ? 'ซ่อน' : 'ดูเพจ/บัญชี') + '</button><button onclick="fbConnectV2.refresh(\'' + esc(x.id) + '\',this)">ตรวจใหม่</button><button onclick="fbConnectV2.connect(this,\'' + esc(x.app || '') + '\')">เชื่อมใหม่</button><button class="del" onclick="fbConnectV2.remove(\'' + esc(x.id) + '\',\'' + esc(String(x.name).replace(/'/g, '')) + '\')">ยกเลิก</button></td></tr>';
         if (op) {
           h += '<tr class="fbc-det"><td colspan="7"><div class="fbc-cols"><div><h3>เพจ (' + (x.pages || []).length + ')</h3>' + ((x.pages || []).map(function (p) { return '<div>' + (p.ads ? '✅' : '⛔') + ' ' + esc(p.name) + ' <span class="fbc-sub">' + esc(p.id) + '</span></div>'; }).join('') || '<div class="fbc-sub">ไม่มี</div>') + '<div class="fbc-sub" style="margin-top:6px">✅ = ลงโฆษณาได้ · ⛔ = ไม่มีสิทธิ์ลงโฆษณา</div></div>' +
             '<div><h3>บัญชีโฆษณา (' + (x.adaccounts || []).length + ')</h3>' + ((x.adaccounts || []).map(function (a) { return '<div>' + (a.st === 1 ? '🟢' : '🔴') + ' ' + esc(a.name) + ' <span class="fbc-sub">' + esc(a.id) + '</span></div>'; }).join('') || '<div class="fbc-sub">ไม่มี</div>') + '</div></div></td></tr>';
