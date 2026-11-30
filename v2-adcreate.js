@@ -19,7 +19,18 @@
   function beDate(off) { var d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + String(d.getFullYear() + 543).slice(-2); }
   function post(p, body) { body = body || {}; body.token = tok(); return fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
   function errMsg(j) { var e = j && j.error; if (!e) return ''; return e.error_user_msg || e.error_user_title || e.message || 'ผิดพลาด'; }
-  async function G(method, path, body) { var j = await post('graph', { id: S.fb, method: method, path: path, body: body }); if (j && j.error) throw new Error(errMsg(j)); return j; }
+  function isRate(e) { var c = +(e && e.code); return [4, 17, 32, 613].indexOf(c) >= 0 || (c >= 80000 && c <= 80014) || /กระตุ้นมากเกินไป|too many|rate limit|request limit/i.test((e && (e.message + ' ' + (e.error_user_msg || ''))) || ''); }
+  async function G(method, path, body) {
+    for (var a = 0; ; a++) {
+      var j = await post('graph', { id: S.fb, method: method, path: path, body: body });
+      if (j && j.error) {
+        if (isRate(j.error) && a < 3 && S.busy) { var w = 20 * (a + 1); S.log.push({ t: 'Facebook จำกัดความถี่การเรียกของบัญชีนี้ — รอ ' + w + ' วิแล้วลองใหม่ (' + (a + 1) + '/3)', c: '' }); render(); await sleep(w * 1000); continue; }
+        if (isRate(j.error)) throw new Error('Facebook จำกัดความถี่ของบัญชีนี้ชั่วคราว — รอ 10–15 นาทีแล้วกดสร้างอีกครั้ง (ระบบจำคลิปและครีเอทีฟไว้ ไม่ต้องอัปใหม่)');
+        throw new Error(errMsg(j));
+      }
+      return j;
+    }
+  }
   async function UP(path, fields) { var fd = new FormData(); fd.append('token', tok()); fd.append('id', S.fb); fd.append('path', path); Object.keys(fields).forEach(function (k) { var v = fields[k]; if (Array.isArray(v)) fd.append(k, v[0], v[1]); else fd.append(k, v); }); var r = await fetch(API + 'upload', { method: 'POST', body: fd }); var j; try { j = await r.json(); } catch (e) { throw new Error('อัปโหลดไม่สำเร็จ (HTTP ' + r.status + ')'); } if (j && j.error) throw new Error(errMsg(j)); return j; }
 
   /* ── ข้อมูลแดชบอร์ด: ชื่อบัญชี/สินค้า/เพจ ── */
@@ -127,8 +138,10 @@
         var ld = { message: S.msg, image_hash: hash, link: 'https://fb.com/messenger_doc/', call_to_action: CTA }; if (S.head.trim()) ld.name = S.head.trim();
         creative = { name: pl[0].name, object_story_spec: { page_id: pg.id, link_data: ld } };
       }
-      log('สร้างครีเอทีฟ…'); var cr; try { cr = await G('POST', S.act + '/adcreatives', creative); } catch (e) { var dev = /โหมดพัฒนา|development mode/i.test(e.message); throw new Error(dev ? 'แอปของเฟสนี้ยังอยู่ในโหมดพัฒนา — Facebook ไม่ให้สร้างโฆษณาจากคลิป/รูปใหม่จนกว่าจะเปิดแอปเป็นสาธารณะ (Live) · ใช้ "โพสต์เดิม" ได้ตามปกติ · ยังไม่ได้สร้างแคมเปญใด ๆ' : 'สร้างครีเอทีฟไม่ได้: ' + e.message + ' · ยังไม่ได้สร้างแคมเปญใด ๆ'); }
-      S.log[S.log.length - 1] = { t: 'ครีเอทีฟพร้อม (' + cr.id + ')', c: 'ok' }; render();
+      var ckey = S.act + '|' + pg.id + '|' + JSON.stringify(creative.object_story_spec || creative.object_story_id), cr;
+      if (S.crCache && S.crCache.key === ckey) { cr = { id: S.crCache.id }; log('ใช้ครีเอทีฟที่สร้างไว้แล้ว (' + cr.id + ')', 'ok'); }
+      else { log('สร้างครีเอทีฟ…'); try { cr = await G('POST', S.act + '/adcreatives', creative); S.crCache = { key: ckey, id: cr.id }; } catch (e) { var dev = /โหมดพัฒนา|development mode/i.test(e.message); throw new Error(dev ? 'แอปของเฟสนี้ยังอยู่ในโหมดพัฒนา — Facebook ไม่ให้สร้างโฆษณาจากคลิป/รูปใหม่จนกว่าจะเปิดแอปเป็นสาธารณะ (Live) · ใช้ "โพสต์เดิม" ได้ตามปกติ · ยังไม่ได้สร้างแคมเปญใด ๆ' : 'สร้างครีเอทีฟไม่ได้: ' + e.message + ' · ยังไม่ได้สร้างแคมเปญใด ๆ'); }
+      S.log[S.log.length - 1] = { t: 'ครีเอทีฟพร้อม (' + cr.id + ')', c: 'ok' }; render(); }
       /* 2) กลุ่มเป้าหมาย + ผู้ลงโฆษณาที่ยืนยันแล้ว (ข้อบังคับไทย) */
       var tg = null, reg = null, attr = null;
       if (S.tpl) { var ts = await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
@@ -137,7 +150,7 @@
       if (!reg) {
         /* บัญชีนี้ยังไม่เคยมีชุดโฆษณาที่ระบุผู้ลงโฆษณา → ใช้ผู้ลงโฆษณาที่ยืนยันแล้วจากบัญชีอื่นของเฟสนี้ (บัญชีที่ผูกเพจเดียวกันก่อน) */
         log('บัญชีนี้ยังไม่มีผู้ลงโฆษณาที่ยืนยันแล้ว — หาจากบัญชีอื่นของเฟสนี้…');
-        var cnt = {}, cand = accOptions().filter(function (a) { return a.id !== S.act; }).slice(0, 8);
+        var cnt = {}, cand = accOptions().filter(function (a) { return a.id !== S.act; }).slice(0, 4);
         for (var q = 0; q < cand.length; q++) { try { var r2 = await G('GET', cand[q].id + '/adsets?fields=regional_regulated_categories,regional_regulation_identities&limit=25'); (r2.data || []).forEach(function (x) { if (x.regional_regulated_categories && x.regional_regulation_identities) { var kk = JSON.stringify(x.regional_regulation_identities); cnt[kk] = cnt[kk] || { n: 0, x: x, from: cand[q].dn || cand[q].fbName }; cnt[kk].n += cand[q].same ? 3 : 1; } }); } catch (e) {} }
         var bestK = Object.keys(cnt).sort(function (a, b) { return cnt[b].n - cnt[a].n; })[0];
         if (bestK) { reg = cnt[bestK].x; S.log[S.log.length - 1] = { t: 'ใช้ผู้ลงโฆษณาที่ยืนยันแล้ว ID ' + (reg.regional_regulation_identities.universal_beneficiary || '') + ' (จากบัญชี ' + cnt[bestK].from + ')', c: 'ok' }; render(); }
