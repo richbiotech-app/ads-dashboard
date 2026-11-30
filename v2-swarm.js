@@ -151,7 +151,12 @@
     b = re.test(b) ? b.replace(re, 'ลุมยิง ' + beDate()) : b + ' ลุมยิง ' + beDate();
     return b + ' (ระบบ)'; // ชื่อคนยิงท้ายชื่อ → (ระบบ) เสมอ (ผู้ใช้ 18 พ.ย.)
   }
-  function names(d) { var out = []; for (var i = 1; i <= d.n; i++) out.push((d.prefix.replace(/\{n\}/g, String(i)) + ' ' + d.base).trim()); return out; }
+  /* 30 พ.ย. — แบบแคมเปญ: เหมือนต้นแบบ / สนทนา / การซื้อ / ทั้งสองแบบ (ต่างกันแค่ optimization_goal ของชุดโฆษณา) */
+  var GOAL = { conv: 'CONVERSATIONS', buy: 'MESSAGING_PURCHASE_CONVERSION' };
+  function modeOf(d) { var m = d.mode; if (!m) { try { m = localStorage.getItem('swMode'); } catch (e) {} } return (GOAL[m] || m === 'both') ? m : 'same'; }
+  function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } if (k === 'buy') { return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); } return base; }
+  function plan(d) { var m = modeOf(d), ks = m === 'both' ? ['conv', 'buy'] : [m], out = [], no = 0; ks.forEach(function (k) { for (var i = 1; i <= d.n; i++) { no++; out.push({ name: (d.prefix.replace(/\{n\}/g, String(no)) + ' ' + swapGoal(d.base, k)).trim(), goal: GOAL[k] || null }); } }); return out; }
+  function names(d) { return plan(d).map(function (p) { return p.name; }); }
   function metaOf(a) { return (window.FB_ACCOUNTS_META || []).filter(function (m) { return m.name === a; })[0]; }
   /* 30 พ.ย. — ยิงด้วยเฟส: ใช้ได้เฉพาะบัญชีที่เฟสนั้นมีสิทธิ์ (เทียบ ID แล้วค่อยเทียบชื่อ) */
   function fbcOf() { var id = S.d && S.d.via; return id ? (window._fbcList || []).filter(function (x) { return x.id === id; })[0] : null; }
@@ -177,11 +182,12 @@
       '<div class="swd-g">' + viaSel(dis) + '<label>จำนวนตัว<select' + dis + ' onchange="swarmV2.dset(\'n\',+this.value)">' + [2, 3, 4, 5, 6].map(function (k) { return '<option' + (k === d.n ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></label>' +
       '<label>งบต่อตัว (บาท)<input' + dis + ' type="number" min="100" step="100" value="' + d.budget + '" onchange="swarmV2.dset(\'budget\',+this.value)"></label>' +
       '<label>ยิงในบัญชี (เพจเดียวกัน ที่ใช้เงินอยู่)<select' + dis + ' onchange="swarmV2.dset(\'target\',this.value)">' + accs.map(function (a) { var _no = d.via && !viaAct(a); return '<option value="' + esc(a) + '"' + (a === d.target ? ' selected' : '') + (_no ? ' disabled' : '') + '>' + (_no ? '⛔ ' : '') + esc(a) + (a === d.acc ? ' (บัญชีต้นแบบ)' : '') + ' · ใช้ ฿' + fmt(spendOf(a)) + ' เมื่อวาน–วันนี้</option>'; }).join('') + '</select></label>' +
+      '<label>แบบแคมเปญ<select' + dis + ' onchange="try{localStorage.setItem(\'swMode\',this.value)}catch(e){};swarmV2.dset(\'mode\',this.value)">' + [['same', 'เหมือนต้นแบบ'], ['both', 'สนทนา + การซื้อ (อย่างละ ' + d.n + ' ตัว)'], ['conv', 'สนทนาอย่างเดียว'], ['buy', 'การซื้ออย่างเดียว']].map(function (o) { return '<option value="' + o[0] + '"' + (modeOf(d) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>หลังสร้างเสร็จ<select' + dis + ' onchange="swarmV2.dset(\'status\',this.value)"><option value="PAUSED"' + (d.status === 'PAUSED' ? ' selected' : '') + '>ปิดไว้ก่อน (ไปกดเปิดเองใน Ads Manager)</option><option value="ACTIVE"' + (d.status === 'ACTIVE' ? ' selected' : '') + '>เปิดวิ่งทันที</option></select></label>' +
       '<label class="full">เวลายิง<select' + dis + ' onchange="swarmV2.dset(\'when\',this.value)"><option value="now"' + (d.when === 'now' ? ' selected' : '') + '>เริ่มทันที · จบเที่ยงคืนวันนี้ (23:59)</option><option value="tomorrow"' + (d.when === 'tomorrow' ? ' selected' : '') + '>เริ่มเที่ยงคืนนี้ (00:00 พรุ่งนี้) · จบ 23:59 พรุ่งนี้</option></select></label>' +
       '<label class="full">เลขนำหน้า ({n} = ลำดับ)<input' + dis + ' value="' + esc(d.prefix) + '" onchange="swarmV2.dset(\'prefix\',this.value)"></label>' +
       '<label class="full">ชื่อแคมเปญ (ต่อจากเลขนำหน้า)<input' + dis + ' value="' + esc(d.base) + '" onchange="swarmV2.dset(\'base\',this.value)"></label></div>' +
-      '<div class="swd-prev"><div class="sw-dim">จะสร้าง ' + d.n + ' แคมเปญในบัญชี ' + esc(d.target) + ' · งบตลอดชีพตัวละ ฿' + fmt(d.budget) + (d.when === 'tomorrow' ? ' · เริ่ม 00:00 พรุ่งนี้ จบ 23:59 พรุ่งนี้' : ' · เริ่มทันที จบวันนี้ 23:59') + ' · ใช้โพสต์เดิม กลุ่มเป้าหมายเดิม' + (d.status === 'ACTIVE' ? ' · <b class="r">เริ่มใช้เงินทันที</b>' : '') + '</div>' + nm.map(function (x) { return '<div>• ' + esc(x) + '</div>'; }).join('') + '</div>' +
+      '<div class="swd-prev"><div class="sw-dim">จะสร้าง ' + names(d).length + ' แคมเปญในบัญชี ' + esc(d.target) + ' · งบตลอดชีพตัวละ ฿' + fmt(d.budget) + (d.when === 'tomorrow' ? ' · เริ่ม 00:00 พรุ่งนี้ จบ 23:59 พรุ่งนี้' : ' · เริ่มทันที จบวันนี้ 23:59') + ' · ใช้โพสต์เดิม กลุ่มเป้าหมายเดิม' + (d.status === 'ACTIVE' ? ' · <b class="r">เริ่มใช้เงินทันที</b>' : '') + '</div>' + nm.map(function (x) { return '<div>• ' + esc(x) + '</div>'; }).join('') + '</div>' +
       (d.log.length ? '<div class="swd-log">' + d.log.map(function (l) { return '<div class="' + (l.bad ? 'r' : l.ok ? 'g' : '') + '">' + esc(l.t) + '</div>'; }).join('') + '</div>' : '') +
       '<div class="swd-f">' + (d.done ? '<button class="sw-btn pri" onclick="swarmV2.dclose()">เสร็จแล้ว</button>' : '<button class="sw-btn" onclick="swarmV2.dclose()"' + (d.busy ? ' disabled' : '') + '>ยกเลิก</button><button class="sw-btn pri" onclick="swarmV2.run()"' + (d.busy ? ' disabled' : '') + '>' + (d.busy ? 'กำลังสร้าง…' : 'สร้าง ' + d.n + ' แคมเปญ') + '</button>') + '</div></div></div>';
   }
@@ -209,11 +215,11 @@
         try { cr0 = await fbPost(tm.id + '/adcreatives', d.target, { name: nm[0], object_story_id: story }); }
         catch (e) { var pe = /page permission|permission to run ads|access to create ads/i.test(e.message); throw new Error(pe ? 'บัญชี ' + d.target + ' ไม่มีสิทธิ์ลงโฆษณาในเพจนี้ (ผู้ใช้ token: ' + (FB_TOKENS[d.target] || '-') + ') — ให้คนดูแลเพจเพิ่มสิทธิ์ "สร้างโฆษณา" ให้ หรือเลือกบัญชีอื่น · ยังไม่ได้สร้างแคมเปญใด ๆ' : 'สร้างโฆษณาจากโพสต์เดิมไม่ได้: ' + e.message + ' · ยังไม่ได้สร้างแคมเปญใด ๆ'); }
         for (var i = 0; i < nm.length; i++) {
-          var name = nm[i], cid = null;
+          var name = nm[i], cid = null, _goal = (plan(d)[i] || {}).goal;
           try {
             var cc = await fbPost(tm.id + '/campaigns', d.target, { name: name, objective: c.objective, special_ad_categories: c.special_ad_categories || [], buying_type: c.buying_type || 'AUCTION', is_adset_budget_sharing_enabled: false, status: d.status });
             cid = cc.id;
-            var body = { name: name, campaign_id: cid, optimization_goal: s.optimization_goal, billing_event: s.billing_event, bid_strategy: s.bid_strategy || 'LOWEST_COST_WITHOUT_CAP', destination_type: s.destination_type, promoted_object: s.promoted_object, targeting: s.targeting, lifetime_budget: Math.round(d.budget * 100), end_time: Math.floor(end.getTime() / 1000), status: d.status };
+            var body = { name: name, campaign_id: cid, optimization_goal: _goal || s.optimization_goal, billing_event: s.billing_event, bid_strategy: s.bid_strategy || 'LOWEST_COST_WITHOUT_CAP', destination_type: s.destination_type, promoted_object: s.promoted_object, targeting: s.targeting, lifetime_budget: Math.round(d.budget * 100), end_time: Math.floor(end.getTime() / 1000), status: d.status };
             if (start) body.start_time = Math.floor(start.getTime() / 1000);
             if (s.bid_amount) body.bid_amount = s.bid_amount;
             if (s.attribution_spec) body.attribution_spec = s.attribution_spec;
