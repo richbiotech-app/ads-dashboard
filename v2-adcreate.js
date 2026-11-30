@@ -134,6 +134,15 @@
       if (S.tpl) { var ts = await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
       if (!tg) { tg = { geo_locations: { countries: ['TH'] }, age_min: +S.ageMin || 20, age_max: +S.ageMax || 65 }; if (S.gender) tg.genders = [+S.gender]; }
       if (!reg) { try { var rr = await G('GET', S.act + '/adsets?fields=regional_regulated_categories,regional_regulation_identities&limit=15'); reg = (rr.data || []).filter(function (x) { return x.regional_regulated_categories && x.regional_regulation_identities; })[0] || null; } catch (e) {} }
+      if (!reg) {
+        /* บัญชีนี้ยังไม่เคยมีชุดโฆษณาที่ระบุผู้ลงโฆษณา → ใช้ผู้ลงโฆษณาที่ยืนยันแล้วจากบัญชีอื่นของเฟสนี้ (บัญชีที่ผูกเพจเดียวกันก่อน) */
+        log('บัญชีนี้ยังไม่มีผู้ลงโฆษณาที่ยืนยันแล้ว — หาจากบัญชีอื่นของเฟสนี้…');
+        var cnt = {}, cand = accOptions().filter(function (a) { return a.id !== S.act; }).slice(0, 8);
+        for (var q = 0; q < cand.length; q++) { try { var r2 = await G('GET', cand[q].id + '/adsets?fields=regional_regulated_categories,regional_regulation_identities&limit=25'); (r2.data || []).forEach(function (x) { if (x.regional_regulated_categories && x.regional_regulation_identities) { var kk = JSON.stringify(x.regional_regulation_identities); cnt[kk] = cnt[kk] || { n: 0, x: x, from: cand[q].dn || cand[q].fbName }; cnt[kk].n += cand[q].same ? 3 : 1; } }); } catch (e) {} }
+        var bestK = Object.keys(cnt).sort(function (a, b) { return cnt[b].n - cnt[a].n; })[0];
+        if (bestK) { reg = cnt[bestK].x; S.log[S.log.length - 1] = { t: 'ใช้ผู้ลงโฆษณาที่ยืนยันแล้ว ID ' + (reg.regional_regulation_identities.universal_beneficiary || '') + ' (จากบัญชี ' + cnt[bestK].from + ')', c: 'ok' }; render(); }
+        else { S.log[S.log.length - 1] = { t: 'ไม่พบผู้ลงโฆษณาที่ยืนยันแล้วในบัญชีของเฟสนี้ — ต้องยืนยันผู้ลงโฆษณาใน Ads Manager ของบัญชีนี้ก่อน', c: 'bad' }; render(); }
+      }
       /* 3) แคมเปญ → ชุดโฆษณา → โฆษณา */
       for (var i = 0; i < pl.length; i++) {
         var p = pl[i], cid = null;
