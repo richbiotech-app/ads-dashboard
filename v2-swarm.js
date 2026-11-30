@@ -153,6 +153,10 @@
   }
   function names(d) { var out = []; for (var i = 1; i <= d.n; i++) out.push((d.prefix.replace(/\{n\}/g, String(i)) + ' ' + d.base).trim()); return out; }
   function metaOf(a) { return (window.FB_ACCOUNTS_META || []).filter(function (m) { return m.name === a; })[0]; }
+  /* 30 พ.ย. — ยิงด้วยเฟส: ใช้ได้เฉพาะบัญชีที่เฟสนั้นมีสิทธิ์ (เทียบ ID แล้วค่อยเทียบชื่อ) */
+  function fbcOf() { var id = S.d && S.d.via; return id ? (window._fbcList || []).filter(function (x) { return x.id === id; })[0] : null; }
+  function normN(s) { return String(s || '').replace(/[\s_\-.]/g, '').toLowerCase(); }
+  function viaAct(a) { var f = fbcOf(), m = metaOf(a); if (!f) return m ? m.id : null; var acc = f.adaccounts || []; if (m && acc.some(function (x) { return x.id === m.id; })) return m.id; var n = normN(a); var hit = acc.filter(function (x) { var k = normN(x.name); return k === n || k.replace('biz', '') === n.replace('biz', ''); })[0]; return hit ? hit.id : null; }
   function fbErr(j) { var e = j.error; return new Error((e.error_user_title ? e.error_user_title + ': ' : '') + (e.error_user_msg || e.message)); }
   function viaCall(m, path, body) { return fetch('https://richbiotech-fb-proxy.ads02.workers.dev/_fb/graph', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: localStorage.getItem('rb_auth_token'), id: S.d.via, method: m, path: path, body: body }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw fbErr(j); return j; }); }
   function loadFbc() { if ((window._fbcList && window._fbcList.length) || loadFbc.busy || (loadFbc.at && Date.now() - loadFbc.at < 15000)) return; loadFbc.busy = true; loadFbc.at = Date.now(); fetch('https://richbiotech-fb-proxy.ads02.workers.dev/_fb/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: localStorage.getItem('rb_auth_token') }) }).then(function (r) { return r.json(); }).then(function (j) { loadFbc.busy = false; window._fbcList = (j && j.list) || []; if (S.d && window._fbcList.length) renderDlg(); }).catch(function () { loadFbc.busy = false; }); }
@@ -167,11 +171,12 @@
     if (!el) { el = document.createElement('div'); el.id = 'swDlg'; document.body.appendChild(el); }
     var accs = spendAccs(d.page, d.acc), nm = names(d), dis = d.busy || d.done ? ' disabled' : '';
     if (accs.indexOf(d.acc) < 0) accs.unshift(d.acc);
+    if (d.via && !d.busy && !d.done && !viaAct(d.target)) { var _ok = accs.filter(function (a) { return viaAct(a); }); if (_ok.length) d.target = _ok[0]; }
     el.innerHTML = '<div class="swd-ov" onclick="if(event.target===this)swarmV2.dclose()"><div class="swd" role="dialog" aria-modal="true" aria-label="สั่งรุมยิง">' +
       '<div class="swd-h"><div><div class="sw-dim">สั่งรุมยิง · ' + esc(d.prod) + ' · ' + esc(d.page) + '</div><h2>' + esc(d.camp) + '</h2></div><button class="swd-x" aria-label="ปิด" onclick="swarmV2.dclose()">×</button></div>' +
       '<div class="swd-g">' + viaSel(dis) + '<label>จำนวนตัว<select' + dis + ' onchange="swarmV2.dset(\'n\',+this.value)">' + [2, 3, 4, 5, 6].map(function (k) { return '<option' + (k === d.n ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></label>' +
       '<label>งบต่อตัว (บาท)<input' + dis + ' type="number" min="100" step="100" value="' + d.budget + '" onchange="swarmV2.dset(\'budget\',+this.value)"></label>' +
-      '<label>ยิงในบัญชี (เพจเดียวกัน ที่ใช้เงินอยู่)<select' + dis + ' onchange="swarmV2.dset(\'target\',this.value)">' + accs.map(function (a) { return '<option value="' + esc(a) + '"' + (a === d.target ? ' selected' : '') + '>' + esc(a) + (a === d.acc ? ' (บัญชีต้นแบบ)' : '') + ' · ใช้ ฿' + fmt(spendOf(a)) + ' เมื่อวาน–วันนี้</option>'; }).join('') + '</select></label>' +
+      '<label>ยิงในบัญชี (เพจเดียวกัน ที่ใช้เงินอยู่)<select' + dis + ' onchange="swarmV2.dset(\'target\',this.value)">' + accs.map(function (a) { var _no = d.via && !viaAct(a); return '<option value="' + esc(a) + '"' + (a === d.target ? ' selected' : '') + (_no ? ' disabled' : '') + '>' + (_no ? '⛔ ' : '') + esc(a) + (a === d.acc ? ' (บัญชีต้นแบบ)' : '') + ' · ใช้ ฿' + fmt(spendOf(a)) + ' เมื่อวาน–วันนี้</option>'; }).join('') + '</select></label>' +
       '<label>หลังสร้างเสร็จ<select' + dis + ' onchange="swarmV2.dset(\'status\',this.value)"><option value="PAUSED"' + (d.status === 'PAUSED' ? ' selected' : '') + '>ปิดไว้ก่อน (ไปกดเปิดเองใน Ads Manager)</option><option value="ACTIVE"' + (d.status === 'ACTIVE' ? ' selected' : '') + '>เปิดวิ่งทันที</option></select></label>' +
       '<label class="full">เวลายิง<select' + dis + ' onchange="swarmV2.dset(\'when\',this.value)"><option value="now"' + (d.when === 'now' ? ' selected' : '') + '>เริ่มทันที · จบเที่ยงคืนวันนี้ (23:59)</option><option value="tomorrow"' + (d.when === 'tomorrow' ? ' selected' : '') + '>เริ่มเที่ยงคืนนี้ (00:00 พรุ่งนี้) · จบ 23:59 พรุ่งนี้</option></select></label>' +
       '<label class="full">เลขนำหน้า ({n} = ลำดับ)<input' + dis + ' value="' + esc(d.prefix) + '" onchange="swarmV2.dset(\'prefix\',this.value)"></label>' +
@@ -183,7 +188,7 @@
   function runSwarm() {
     var d = S.d; if (!d || d.busy || d.done) return;
     if (!(d.budget >= 100)) { toast('งบต่อตัวต้องอย่างน้อย 100', true); return; }
-    var src = ((window.fbCampaignsMap || {})[d.acc] || {})[d.camp], tm = metaOf(d.target);
+    var src = ((window.fbCampaignsMap || {})[d.acc] || {})[d.camp], tm = metaOf(d.target); if (d.via) { var _va = viaAct(d.target); tm = _va ? { id: _va } : null; if (!tm) { toast('เฟสที่เลือกไม่มีสิทธิ์บัญชี ' + d.target + ' — เลือกบัญชีอื่น หรือมอบหมายบัญชีนี้ให้เฟสนั้นใน Business ก่อน', true); return; } }
     if (!src || !src.id) { toast('หา ID แคมเปญต้นแบบไม่เจอ ลองกดโหลดหน้าใหม่', true); return; }
     if (!tm) { toast('ไม่พบบัญชีปลายทางในแดชบอร์ด', true); return; }
     d.busy = true; d.log = []; renderDlg();
