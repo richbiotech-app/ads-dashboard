@@ -193,7 +193,7 @@
       try {
         log('อ่านแคมเปญต้นแบบ…');
         var c = await fbGet(src.id + '?fields=objective,special_ad_categories,buying_type', d.acc);
-        var ss = await fbGet(src.id + '/adsets?fields=optimization_goal,billing_event,bid_strategy,bid_amount,destination_type,promoted_object,targeting,attribution_spec&limit=5', d.acc);
+        var ss = await fbGet(src.id + '/adsets?fields=optimization_goal,billing_event,bid_strategy,bid_amount,destination_type,promoted_object,targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=5', d.acc);
         var aa = await fbGet(src.id + '/ads?fields=creative{object_story_id,effective_object_story_id}&limit=5', d.acc);
         var s = ss.data && ss.data[0], ad = aa.data && aa.data[0], story = ad && ad.creative && (ad.creative.object_story_id || ad.creative.effective_object_story_id);
         if (!s || !story) throw new Error('แคมเปญต้นแบบไม่มีชุดโฆษณาหรือโพสต์ที่ใช้ซ้ำได้');
@@ -212,6 +212,9 @@
             if (start) body.start_time = Math.floor(start.getTime() / 1000);
             if (s.bid_amount) body.bid_amount = s.bid_amount;
             if (s.attribution_spec) body.attribution_spec = s.attribution_spec;
+            /* ข้อบังคับไทย: ต้องระบุผู้ลงโฆษณา/ผู้ชำระเงินที่ยืนยันแล้ว → คัดลอกจากชุดโฆษณาต้นแบบ หรือชุดโฆษณาล่าสุดของบัญชีปลายทาง */
+            if (s.regional_regulated_categories && s.regional_regulated_categories.length) { body.regional_regulated_categories = s.regional_regulated_categories; if (s.regional_regulation_identities) body.regional_regulation_identities = s.regional_regulation_identities; }
+            if (d.target !== d.acc || !body.regional_regulated_categories) { try { var rr = await fbGet(tm.id + '/adsets?fields=regional_regulated_categories,regional_regulation_identities&limit=15', d.target); var r0 = (rr.data || []).filter(function (x) { return x.regional_regulated_categories && x.regional_regulated_categories.length && x.regional_regulation_identities; })[0]; if (r0) { body.regional_regulated_categories = r0.regional_regulated_categories; body.regional_regulation_identities = r0.regional_regulation_identities; } } catch (e) {} }
             var as = await fbPost(tm.id + '/adsets', d.target, body);
             await fbPost(tm.id + '/ads', d.target, { name: name, adset_id: as.id, creative: { creative_id: cr0.id }, status: d.status });
             created.push(name); log('✓ ' + name, true);
