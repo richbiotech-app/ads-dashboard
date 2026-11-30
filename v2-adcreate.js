@@ -115,7 +115,9 @@
         var story = parsePost(S.post, pg.id); log('ใช้โพสต์ ' + story);
         creative = { name: pl[0].name, object_story_id: story };
       } else if (S.src === 'video') {
-        log('อัปคลิป 0%'); var vid = await uploadVideo(S.file); log('อัปคลิปเสร็จ (video ' + vid + ')', 'ok');
+        var vkey = S.act + '|' + S.file.name + '|' + S.file.size, vid;
+        if (S.vidCache && S.vidCache.key === vkey) { vid = S.vidCache.id; log('ใช้คลิปที่อัปไว้แล้ว (video ' + vid + ') — ไม่ต้องอัปซ้ำ', 'ok'); }
+        else { log('อัปคลิป 0%'); vid = await uploadVideo(S.file); S.vidCache = { key: vkey, id: vid }; log('อัปคลิปเสร็จ (video ' + vid + ')', 'ok'); }
         log('รอ Facebook ประมวลผลคลิป…'); var thumb = await waitVideo(vid); log('คลิปพร้อมใช้', 'ok');
         var vd = { video_id: vid, message: S.msg, image_url: thumb, call_to_action: CTA }; if (S.head.trim()) vd.title = S.head.trim();
         creative = { name: pl[0].name, object_story_spec: { page_id: pg.id, video_data: vd } };
@@ -163,6 +165,7 @@
       log(created.length ? 'เสร็จ ' + created.length + '/' + pl.length + ' แคมเปญ' + (S.status === 'PAUSED' ? ' · ปิดไว้ก่อน — ไปตรวจแล้วกดเปิดใน Ads Manager' : ' · เปิดวิ่งแล้ว') : 'ไม่ได้สร้างแคมเปญ', created.length ? 'ok' : 'bad');
     } catch (e) { log('✗ ' + e.message, 'bad'); }
     S.busy = false; S.done = created.length > 0; render();
+    if (!S.done && S.src === 'video' && S.vidCache) { S.log.push({ t: 'คลิปอยู่ในคลังวิดีโอของบัญชีแล้ว — กดสร้างอีกครั้งจะไม่อัปซ้ำ · หรือเลือกคลิปนี้เองใน Ads Manager ได้', c: '' }); render(); }
   }
   function toast(t) { if (window.showToast) { try { window.showToast(t); return; } catch (e) {} } alert(t); }
   function accLabel(id) { var a = accOptions().filter(function (x) { return x.id === id; })[0]; return a ? (a.dn || a.fbName) : id; }
