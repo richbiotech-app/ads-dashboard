@@ -80,6 +80,7 @@
     item.innerHTML = '<span class="sb-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><span>เชื่อมเฟสบุ๊ค</span>';
     item.onclick = function () { open(item); };
     anchor.parentNode.insertBefore(item, anchor);
+    var fixN = 0, fixT = setInterval(function () { var u = document.getElementById('sb-usermgmt'); if (u && item.parentNode !== u.parentNode) { var og = item.closest('.v2nav-group'); u.parentNode.insertBefore(item, u); if (og && !og.querySelector('.sb-item')) og.style.display = 'none'; } if (++fixN > 20) clearInterval(fixT); }, 1000);
     var view = document.createElement('div'); view.id = 'fbcView'; view.style.display = 'none'; view.innerHTML = '<div id="fbcInner"></div>';
     wrap.appendChild(view);
     document.addEventListener('click', function (e) { var it = e.target.closest && e.target.closest('.sb-item'); if (it && it.id !== 'sb-fbconnect') { var v = document.getElementById('fbcView'); if (v) v.style.display = 'none'; } }, true);
