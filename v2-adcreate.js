@@ -1,0 +1,264 @@
+/* v2-adcreate.js — สร้างโฆษณาใหม่ด้วยเฟสที่เชื่อม · Claude 30 พ.ย. 2569
+   - แหล่งโฆษณา: โพสต์เดิมบนเพจ / อัปคลิปใหม่ / อัปรูปใหม่ (โพสต์ที่ไม่ขึ้นหน้าเพจ)
+   - แบบ: สนทนา / การซื้อ / ทั้งสอง (Engagement → Messenger · ต่างกันแค่ optimization_goal)
+   - สร้างผ่าน Worker /_fb/graph + /_fb/upload (token เฟสไม่เคยมาที่หน้าเว็บ) · ค่าเริ่มต้น = ปิดไว้ก่อน */
+(function () {
+  if (window.adCreateV2) return;
+  var API = 'https://richbiotech-fb-proxy.ads02.workers.dev/_fb/';
+  var GOAL = { conv: 'CONVERSATIONS', buy: 'MESSAGING_PURCHASE_CONVERSION' };
+  var CTA = { type: 'MESSAGE_PAGE', value: { app_destination: 'MESSENGER' } };
+  var S = { list: null, err: '', fb: '', page: '', act: '', src: 'post', post: '', file: null, msg: '', head: '', mode: 'buy', n: 2, budget: 200, when: 'now', status: 'PAUSED', tpl: '', tpls: null, tplsFor: '', ageMin: 25, ageMax: 65, gender: '', base: '', log: [], busy: false, done: false };
+  try { var sv = JSON.parse(localStorage.getItem('acPrefs') || '{}'); ['fb', 'page', 'mode', 'n', 'budget', 'status', 'when'].forEach(function (k) { if (sv[k] != null) S[k] = sv[k]; }); } catch (e) {}
+  function savePrefs() { try { localStorage.setItem('acPrefs', JSON.stringify({ fb: S.fb, page: S.page, mode: S.mode, n: S.n, budget: S.budget, status: S.status, when: S.when })); } catch (e) {} }
+  function tok() { try { return localStorage.getItem('rb_auth_token'); } catch (e) { return null; } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function normN(s) { return String(s || '').replace(/[\s_\-.]/g, '').toLowerCase(); }
+  function ymd(off) { var d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function beDate(off) { var d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + String(d.getFullYear() + 543).slice(-2); }
+  function post(p, body) { body = body || {}; body.token = tok(); return fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  function errMsg(j) { var e = j && j.error; if (!e) return ''; return e.error_user_msg || e.error_user_title || e.message || 'ผิดพลาด'; }
+  async function G(method, path, body) { var j = await post('graph', { id: S.fb, method: method, path: path, body: body }); if (j && j.error) throw new Error(errMsg(j)); return j; }
+  async function UP(path, fields) { var fd = new FormData(); fd.append('token', tok()); fd.append('id', S.fb); fd.append('path', path); Object.keys(fields).forEach(function (k) { var v = fields[k]; if (Array.isArray(v)) fd.append(k, v[0], v[1]); else fd.append(k, v); }); var r = await fetch(API + 'upload', { method: 'POST', body: fd }); var j; try { j = await r.json(); } catch (e) { throw new Error('อัปโหลดไม่สำเร็จ (HTTP ' + r.status + ')'); } if (j && j.error) throw new Error(errMsg(j)); return j; }
+
+  /* ── ข้อมูลแดชบอร์ด: ชื่อบัญชี/สินค้า/เพจ ── */
+  function dashAcc() { var A = {}, mv = window._fbAcctMoveMap || {}; (window.FB_HIERARCHY || []).forEach(function (p) { (p.pages || []).forEach(function (pg) { (pg.accounts || []).forEach(function (ac) { var m = mv[ac.displayName]; (ac.adAccounts || []).forEach(function (a) { A[a] = { prod: (m && m.product) || p.product, page: (m && m.page) || pg.name }; }); }); }); }); return A; }
+  function nameById() { var o = {}; (window.FB_ACCOUNTS_META || []).forEach(function (m) { o[m.id] = m.name; }); return o; }
+  function spendY(name) { var y = ymd(-1), s = 0; ((window.fbDataMap || {})[name] || []).forEach(function (r) { if (r.date === y) s += +r.spend || 0; }); return s; }
+  function curFb() { return (S.list || []).filter(function (x) { return x.id === S.fb; })[0]; }
+  function curPage() { var f = curFb(); return f ? (f.pages || []).filter(function (p) { return p.id === S.page; })[0] : null; }
+  function accOptions() {
+    var f = curFb(); if (!f) return [];
+    var A = dashAcc(), NB = nameById(), pg = curPage(), pk = pg ? normN(pg.name) : '';
+    var nameMap = {}; Object.keys(A).forEach(function (n) { nameMap[normN(n)] = n; });
+    return (f.adaccounts || []).map(function (a) {
+      var dn = NB[a.id] || nameMap[normN(a.name)] || nameMap[normN(a.name).replace('biz', '')] || '';
+      var info = dn ? A[dn] : null, k = info ? normN(info.page) : '';
+      var same = !!(pk && k && (k === pk || (k.length > 5 && pk.indexOf(k) >= 0) || (pk.length > 5 && k.indexOf(pk) >= 0)));
+      return { id: a.id, fbName: a.name, dn: dn, prod: info ? info.prod : '', dpage: info ? info.page : '', same: same, on: a.st === 1, sp: dn ? spendY(dn) : 0 };
+    }).filter(function (o) { return o.on; }).sort(function (x, y) { return (y.same - x.same) || (y.sp - x.sp) || String(x.dn || x.fbName).localeCompare(String(y.dn || y.fbName)); });
+  }
+  function modeKeys() { return S.mode === 'both' ? ['conv', 'buy'] : [S.mode]; }
+  function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); }
+  function plan() { var out = [], no = 0, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' สร้าง ' + beDate(S.when === 'tomorrow' ? 1 : 0) + ' (ระบบ)'; modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(0' + no + '.) ' + swapGoal(b, k) + tail).trim(), goal: GOAL[k] }); } }); return out; }
+  function parsePost(v, pageId) {
+    v = String(v || '').trim(); if (!v) return null;
+    if (/^\d+_\d+$/.test(v)) return v;
+    if (/^\d+$/.test(v)) return pageId + '_' + v;
+    var m = /(?:story_fbid|fbid)=(\d+)/.exec(v) || /\/(?:posts|videos|reel|permalink|photos)\/(?:[^\/?#]*\/)?(\d{6,})/.exec(v) || /\/(\d{10,})\/?(?:[?#]|$)/.exec(v);
+    return m ? pageId + '_' + m[1] : null;
+  }
+
+  /* ── โหลด ── */
+  function load() {
+    post('list').then(function (j) {
+      if (j.error) { S.err = j.error === 'auth' ? 'กรุณาล็อกอินแดชบอร์ดใหม่' : j.error; S.list = []; render(); return; }
+      S.list = j.list || [];
+      if (!curFb() && S.list.length) S.fb = S.list[0].id;
+      if (!curPage()) { var f = curFb(); var pg = f ? (f.pages || []).filter(function (p) { return p.ads; })[0] : null; S.page = pg ? pg.id : ''; }
+      pickAct(); render();
+    }).catch(function () { S.err = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; S.list = []; render(); });
+  }
+  function pickAct() { var o = accOptions(); if (!o.some(function (a) { return a.id === S.act; })) S.act = o.length ? o[0].id : ''; loadTpls(); }
+  function loadTpls() {
+    if (!S.act || S.tplsFor === S.fb + S.act) return;
+    S.tplsFor = S.fb + S.act; S.tpls = null; S.tpl = '';
+    G('GET', S.act + '/campaigns?fields=name&effective_status=["ACTIVE"]&limit=100').then(function (j) {
+      S.tpls = (j.data || []).map(function (c) { return { id: c.id, name: c.name }; });
+      var pg = curPage(), best = S.tpls.filter(function (c) { return /การซื้อ/.test(c.name); })[0] || S.tpls[0];
+      S.tpl = best ? best.id : ''; render();
+    }).catch(function (e) { S.tpls = []; S.tplErr = e.message; render(); });
+  }
+
+  /* ── สร้าง ── */
+  function log(t, cls) { S.log.push({ t: t, c: cls || '' }); render(); }
+  async function uploadVideo(file) {
+    var st = await UP(S.act + '/advideos', { upload_phase: 'start', file_size: String(file.size) });
+    var sid = st.upload_session_id, vid = st.video_id, a = +st.start_offset, b = +st.end_offset, tries = 0;
+    while (a < b) {
+      try { var tr = await UP(S.act + '/advideos', { upload_phase: 'transfer', upload_session_id: sid, start_offset: String(a), video_file_chunk: [file.slice(a, b), 'chunk'] }); a = +tr.start_offset; b = +tr.end_offset; tries = 0; S.log[S.log.length - 1].t = 'อัปคลิป ' + Math.min(100, Math.round(a / file.size * 100)) + '%'; render(); }
+      catch (e) { if (++tries > 3) throw e; await sleep(2000); }
+    }
+    await UP(S.act + '/advideos', { upload_phase: 'finish', upload_session_id: sid, title: (S.base || file.name).slice(0, 90) });
+    return vid;
+  }
+  async function waitVideo(vid) {
+    for (var i = 0; i < 72; i++) {
+      var j = await G('GET', vid + '?fields=status,thumbnails{uri,is_preferred}');
+      var vs = j.status && j.status.video_status;
+      if (vs === 'error') throw new Error('Facebook ประมวลผลคลิปไม่ผ่าน');
+      var th = (j.thumbnails && j.thumbnails.data) || [], pref = th.filter(function (x) { return x.is_preferred; })[0] || th[0];
+      if (vs === 'ready' && pref) return pref.uri;
+      S.log[S.log.length - 1].t = 'รอ Facebook ประมวลผลคลิป… ' + (i * 5) + ' วิ' + (j.status && j.status.processing_progress ? ' (' + j.status.processing_progress + '%)' : ''); render();
+      await sleep(5000);
+    }
+    throw new Error('รอประมวลผลคลิปนานเกิน 6 นาที — ลองกดสร้างใหม่อีกครั้ง (คลิปอัปแล้ว)');
+  }
+  async function run() {
+    if (S.busy || S.done) return;
+    var f = curFb(), pg = curPage(), pl = plan();
+    if (!f || !pg || !S.act) { toast('เลือกเฟส เพจ และบัญชีก่อน'); return; }
+    if (!(S.budget >= 100)) { toast('งบต่อตัวต้องอย่างน้อย 100'); return; }
+    if (S.src === 'post' && !parsePost(S.post, pg.id)) { toast('ใส่ลิงก์โพสต์หรือเลขโพสต์ที่เป็นตัวเลข'); return; }
+    if (S.src !== 'post' && !S.file) { toast('เลือกไฟล์คลิปหรือรูปก่อน'); return; }
+    if (S.src !== 'post' && !S.msg.trim()) { toast('ใส่แคปชันโฆษณาก่อน'); return; }
+    if (!confirm('สร้าง ' + pl.length + ' แคมเปญ ในบัญชี ' + (accLabel(S.act)) + '\nเพจ ' + pg.name + ' · งบตลอดชีพตัวละ ฿' + fmt(S.budget) + ' · ' + (S.status === 'ACTIVE' ? 'เปิดวิ่งทันที' : 'ปิดไว้ก่อน') + '\nยืนยัน?')) return;
+    S.busy = true; S.log = []; render();
+    var created = [];
+    try {
+      var off = S.when === 'tomorrow' ? 1 : 0, end = new Date(), start = null; end.setDate(end.getDate() + off); end.setHours(23, 59, 0, 0);
+      if (off) { start = new Date(); start.setDate(start.getDate() + 1); start.setHours(0, 0, 0, 0); }
+      /* 1) ครีเอทีฟ */
+      var creative;
+      if (S.src === 'post') {
+        var story = parsePost(S.post, pg.id); log('ใช้โพสต์ ' + story);
+        creative = { name: pl[0].name, object_story_id: story };
+      } else if (S.src === 'video') {
+        log('อัปคลิป 0%'); var vid = await uploadVideo(S.file); log('อัปคลิปเสร็จ (video ' + vid + ')', 'ok');
+        log('รอ Facebook ประมวลผลคลิป…'); var thumb = await waitVideo(vid); log('คลิปพร้อมใช้', 'ok');
+        var vd = { video_id: vid, message: S.msg, image_url: thumb, call_to_action: CTA }; if (S.head.trim()) vd.title = S.head.trim();
+        creative = { name: pl[0].name, object_story_spec: { page_id: pg.id, video_data: vd } };
+      } else {
+        log('อัปรูป…'); var im = await UP(S.act + '/adimages', { filename: [S.file, S.file.name || 'image.jpg'] }); var k0 = Object.keys(im.images || {})[0], hash = k0 && im.images[k0].hash; if (!hash) throw new Error('อัปรูปไม่สำเร็จ');
+        log('อัปรูปเสร็จ', 'ok');
+        var ld = { message: S.msg, image_hash: hash, link: 'https://fb.com/messenger_doc/', call_to_action: CTA }; if (S.head.trim()) ld.name = S.head.trim();
+        creative = { name: pl[0].name, object_story_spec: { page_id: pg.id, link_data: ld } };
+      }
+      log('สร้างครีเอทีฟ…'); var cr; try { cr = await G('POST', S.act + '/adcreatives', creative); } catch (e) { var dev = /โหมดพัฒนา|development mode/i.test(e.message); throw new Error(dev ? 'แอปของเฟสนี้ยังอยู่ในโหมดพัฒนา — Facebook ไม่ให้สร้างโฆษณาจากคลิป/รูปใหม่จนกว่าจะเปิดแอปเป็นสาธารณะ (Live) · ใช้ "โพสต์เดิม" ได้ตามปกติ · ยังไม่ได้สร้างแคมเปญใด ๆ' : 'สร้างครีเอทีฟไม่ได้: ' + e.message + ' · ยังไม่ได้สร้างแคมเปญใด ๆ'); }
+      S.log[S.log.length - 1] = { t: 'ครีเอทีฟพร้อม (' + cr.id + ')', c: 'ok' }; render();
+      /* 2) กลุ่มเป้าหมาย + ผู้ลงโฆษณาที่ยืนยันแล้ว (ข้อบังคับไทย) */
+      var tg = null, reg = null, attr = null;
+      if (S.tpl) { var ts = await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
+      if (!tg) { tg = { geo_locations: { countries: ['TH'] }, age_min: +S.ageMin || 20, age_max: +S.ageMax || 65 }; if (S.gender) tg.genders = [+S.gender]; }
+      if (!reg) { try { var rr = await G('GET', S.act + '/adsets?fields=regional_regulated_categories,regional_regulation_identities&limit=15'); reg = (rr.data || []).filter(function (x) { return x.regional_regulated_categories && x.regional_regulation_identities; })[0] || null; } catch (e) {} }
+      /* 3) แคมเปญ → ชุดโฆษณา → โฆษณา */
+      for (var i = 0; i < pl.length; i++) {
+        var p = pl[i], cid = null;
+        try {
+          var cc = await G('POST', S.act + '/campaigns', { name: p.name, objective: 'OUTCOME_ENGAGEMENT', special_ad_categories: [], buying_type: 'AUCTION', is_adset_budget_sharing_enabled: false, status: S.status }); cid = cc.id;
+          var body = { name: p.name, campaign_id: cid, optimization_goal: p.goal, billing_event: 'IMPRESSIONS', bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: 'MESSENGER', promoted_object: { page_id: pg.id }, targeting: tg, lifetime_budget: Math.round(S.budget * 100), end_time: Math.floor(end.getTime() / 1000), status: S.status };
+          if (start) body.start_time = Math.floor(start.getTime() / 1000);
+          if (attr) body.attribution_spec = attr;
+          if (reg) { body.regional_regulated_categories = reg.regional_regulated_categories; body.regional_regulation_identities = reg.regional_regulation_identities; }
+          var as = await G('POST', S.act + '/adsets', body);
+          await G('POST', S.act + '/ads', { name: p.name, adset_id: as.id, creative: { creative_id: cr.id }, status: S.status });
+          created.push(p.name); log('✓ ' + p.name, 'ok');
+        } catch (e) {
+          log('✗ ' + p.name + ' — ' + e.message, 'bad');
+          if (cid) { try { await G('POST', cid, { status: 'DELETED' }); } catch (e2) {} }
+          if (i === 0) break;
+        }
+      }
+      /* 4) กรอกยอดเก่า/ยอดใหม่ ให้ตัวที่สร้าง */
+      if (created.length && window._fbNotesSave) {
+        var prev = window.fbAccount, prevChk = window._fbNotesSkipCheck, ao = accOptions().filter(function (a) { return a.id === S.act; })[0];
+        try {
+          window._fbNotesSkipCheck = true; window.fbAccount = (ao && ao.dn) || prev;
+          for (var k = 0; k < created.length; k++) { await window._fbNotesSave(ymd(off), created[k], 'old', String(S.budget)); await sleep(400); await window._fbNotesSave(ymd(off), created[k], 'new', String(S.budget)); await sleep(400); }
+          log('กรอกยอดเก่า/ยอดใหม่ ' + S.budget + ' ให้ ' + created.length + ' ตัวแล้ว', 'ok');
+        } catch (e) { log('กรอกยอดเก่า/ยอดใหม่ไม่สำเร็จ — ให้กรอกเอง', 'bad'); }
+        finally { window.fbAccount = prev; window._fbNotesSkipCheck = prevChk; }
+      }
+      log(created.length ? 'เสร็จ ' + created.length + '/' + pl.length + ' แคมเปญ' + (S.status === 'PAUSED' ? ' · ปิดไว้ก่อน — ไปตรวจแล้วกดเปิดใน Ads Manager' : ' · เปิดวิ่งแล้ว') : 'ไม่ได้สร้างแคมเปญ', created.length ? 'ok' : 'bad');
+    } catch (e) { log('✗ ' + e.message, 'bad'); }
+    S.busy = false; S.done = created.length > 0; render();
+  }
+  function toast(t) { if (window.showToast) { try { window.showToast(t); return; } catch (e) {} } alert(t); }
+  function accLabel(id) { var a = accOptions().filter(function (x) { return x.id === id; })[0]; return a ? (a.dn || a.fbName) : id; }
+
+  /* ── หน้าจอ ── */
+  function sel(k, opts, cur, dis) { return '<select' + (dis ? ' disabled' : '') + ' onchange="adCreateV2.set(\'' + k + '\',this.value)">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + (o[2] ? ' disabled' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+  function render() {
+    var el = document.getElementById('acInner'); if (!el) return;
+    var h = '<div class="ac-wrap"><div class="ac-head"><div><h1>สร้างโฆษณา</h1><div class="ac-sub">สร้างแคมเปญใหม่ด้วยเฟสที่เชื่อมไว้ · ใช้โพสต์เดิม หรืออัปคลิป/รูปใหม่ · แบบสนทนา / การซื้อ · ค่าเริ่มต้นสร้างแบบ <b>ปิดไว้ก่อน</b> ให้ตรวจใน Ads Manager แล้วค่อยเปิด</div></div></div>';
+    if (S.err) h += '<div class="ac-note bad">' + esc(S.err) + '</div>';
+    if (S.list === null) { el.innerHTML = h + '<div class="ac-card">กำลังโหลด…</div></div>'; return; }
+    if (!S.list.length) { el.innerHTML = h + '<div class="ac-card">ยังไม่มีเฟสที่คุณใช้ได้ — ไปที่ <b>ตั้งค่า → เชื่อมเฟสบุ๊ค</b> ก่อน</div></div>'; return; }
+    var f = curFb(), dis = S.busy || S.done, pages = f ? (f.pages || []).filter(function (p) { return p.ads; }) : [], accs = accOptions(), pl = plan();
+    h += '<div class="ac-card"><div class="ac-g">';
+    h += '<label>ยิงด้วย' + sel('fb', S.list.map(function (x) { return [x.id, 'เฟส ' + x.name]; }), S.fb, dis) + '</label>';
+    h += '<label>เพจ (ที่เฟสนี้ลงโฆษณาได้)' + sel('page', pages.map(function (p) { return [p.id, p.name]; }), S.page, dis) + '</label>';
+    h += '<label class="full">บัญชีโฆษณา' + sel('act', accs.map(function (a) { return [a.id, (a.same ? '★ ' : '') + (a.dn || a.fbName) + (a.prod ? ' · ' + a.prod : '') + (a.sp ? ' · ใช้ ฿' + fmt(a.sp) + ' เมื่อวาน' : '')]; }), S.act, dis) + '<span class="ac-hint">★ = บัญชีที่แดชบอร์ดผูกกับเพจนี้ · แสดงเฉพาะบัญชีที่เฟสนี้มีสิทธิ์และเปิดใช้งาน</span></label>';
+    h += '</div></div>';
+    h += '<div class="ac-card"><h3>โฆษณา</h3><div class="ac-tabs">' + [['post', 'ใช้โพสต์เดิม'], ['video', 'อัปคลิปใหม่'], ['image', 'อัปรูปใหม่']].map(function (o) { return '<button' + (dis ? ' disabled' : '') + ' class="' + (S.src === o[0] ? 'on' : '') + '" onclick="adCreateV2.set(\'src\',\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div><div class="ac-g">';
+    if (S.src === 'post') {
+      var ps = curPage() ? parsePost(S.post, curPage().id) : null;
+      h += '<label class="full">ลิงก์โพสต์ หรือเลขโพสต์<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.post) + '" placeholder="เช่น https://www.facebook.com/…/posts/122… หรือ 122101179657330415" oninput="adCreateV2.set(\'post\',this.value,1)"><span class="ac-hint">' + (S.post ? (ps ? 'จะใช้โพสต์ ' + esc(ps) : '<b style="color:#B91C1C">อ่านเลขโพสต์ไม่ได้</b> — ลิงก์แบบ pfbid ใช้ไม่ได้ ให้กด ⋯ ที่โพสต์ → คัดลอกลิงก์ หรือใช้เลขโพสต์จากชื่อแคมเปญเดิม') : 'โพสต์ต้องอยู่ในเพจที่เลือก') + '</span></label>';
+    } else {
+      h += '<div class="full ac-warn">⚠ อัปคลิป/รูปใหม่ใช้ได้เมื่อแอปของเฟส (Edwold Willcotts Token / NayTam) <b>เปิดเป็นสาธารณะ (Live)</b> แล้ว — ตอนนี้แอปยังอยู่โหมดพัฒนา Facebook จะไม่ให้สร้างโฆษณาจากไฟล์ใหม่ (อัปไฟล์ได้ แต่สร้างครีเอทีฟไม่ผ่าน)</div>';
+      h += '<label class="full">' + (S.src === 'video' ? 'ไฟล์คลิป (mp4/mov)' : 'ไฟล์รูป (jpg/png)') + '<input type="file"' + (dis ? ' disabled' : '') + ' accept="' + (S.src === 'video' ? 'video/*' : 'image/*') + '" onchange="adCreateV2.file(this)"><span class="ac-hint">' + (S.file ? esc(S.file.name) + ' · ' + (S.file.size / 1048576).toFixed(1) + ' MB' + (S.src === 'video' && S.file.size > 200 * 1048576 ? ' · <b style="color:#B45309">ไฟล์ใหญ่ อัปนาน แนะนำย่อก่อน</b>' : '') : 'ยังไม่ได้เลือกไฟล์') + ' · โพสต์แบบไม่ขึ้นหน้าเพจ · ปุ่ม "ส่งข้อความ" ไป Messenger</span></label>';
+      h += '<label class="full">แคปชัน<textarea rows="5"' + (dis ? ' disabled' : '') + ' oninput="adCreateV2.set(\'msg\',this.value,1)" placeholder="ข้อความโฆษณา">' + esc(S.msg) + '</textarea></label>';
+      h += '<label class="full">หัวข้อ (ไม่บังคับ)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.head) + '" oninput="adCreateV2.set(\'head\',this.value,1)"></label>';
+    }
+    h += '</div></div>';
+    h += '<div class="ac-card"><h3>ตั้งค่า</h3><div class="ac-g">';
+    h += '<label>แบบแคมเปญ' + sel('mode', [['buy', 'การซื้อ'], ['conv', 'สนทนา'], ['both', 'สนทนา + การซื้อ (อย่างละ ' + S.n + ' ตัว)']], S.mode, dis) + '</label>';
+    h += '<label>จำนวนตัว' + sel('n', [1, 2, 3, 4, 5, 6].map(function (k) { return [k, k + ' ตัว']; }), S.n, dis) + '</label>';
+    h += '<label>งบต่อตัว (บาท · งบตลอดชีพ)<input type="number" min="100" step="100"' + (dis ? ' disabled' : '') + ' value="' + esc(S.budget) + '" oninput="adCreateV2.set(\'budget\',+this.value,1)"></label>';
+    h += '<label>เวลายิง' + sel('when', [['now', 'เริ่มทันที · จบ 23:59 วันนี้'], ['tomorrow', 'พรุ่งนี้ 00:00 – 23:59']], S.when, dis) + '</label>';
+    h += '<label>หลังสร้างเสร็จ' + sel('status', [['PAUSED', 'ปิดไว้ก่อน (ไปกดเปิดเองใน Ads Manager)'], ['ACTIVE', 'เปิดวิ่งทันที']], S.status, dis) + '</label>';
+    var tOpts = [['', 'ตั้งเอง (ไทยทั้งประเทศ)']]; (S.tpls || []).forEach(function (c) { tOpts.push([c.id, 'ก๊อปจาก: ' + c.name.slice(0, 70)]); });
+    h += '<label>กลุ่มเป้าหมาย' + (S.tpls === null && S.act ? '<select disabled><option>กำลังโหลดแคมเปญในบัญชี…</option></select>' : sel('tpl', tOpts, S.tpl, dis)) + '</label>';
+    if (!S.tpl) h += '<label>อายุ<span class="ac-row"><input type="number" min="18" max="65"' + (dis ? ' disabled' : '') + ' value="' + S.ageMin + '" oninput="adCreateV2.set(\'ageMin\',this.value,1)"> – <input type="number" min="18" max="65"' + (dis ? ' disabled' : '') + ' value="' + S.ageMax + '" oninput="adCreateV2.set(\'ageMax\',this.value,1)"></span></label><label>เพศ' + sel('gender', [['', 'ทุกเพศ'], ['1', 'ชาย'], ['2', 'หญิง']], S.gender, dis) + '</label>';
+    h += '<label class="full">ชื่อแคมเปญ (ระบบเติมเลขนำหน้า + แบบ + วันที่ให้)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.base) + '" placeholder="เช่น ผู้เชี่ยวชาญ (ดล) wild horse X Noedit" oninput="adCreateV2.set(\'base\',this.value,1)"></label>';
+    h += '</div><div class="ac-prev"><div class="ac-hint">จะสร้าง ' + pl.length + ' แคมเปญ · งบรวม ฿' + fmt(pl.length * S.budget) + ' · ' + (S.status === 'ACTIVE' ? '<b style="color:#B91C1C">เริ่มใช้เงินทันที</b>' : 'ปิดไว้ก่อน') + '</div>' + pl.map(function (p) { return '<div>• ' + esc(p.name) + '</div>'; }).join('') + '</div>';
+    if (S.log.length) h += '<div class="ac-log">' + S.log.map(function (l) { return '<div class="' + l.c + '">' + esc(l.t) + '</div>'; }).join('') + '</div>';
+    h += '<div class="ac-foot">' + (S.done ? '<a class="ac-btn ghost" target="_blank" rel="noopener" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + esc(String(S.act).replace('act_', '')) + '">เปิด Ads Manager</a><button class="ac-btn" onclick="adCreateV2.reset()">สร้างอีกชุด</button>' : '<button class="ac-btn"' + (S.busy ? ' disabled' : '') + ' onclick="adCreateV2.run()">' + (S.busy ? 'กำลังสร้าง…' : 'สร้าง ' + pl.length + ' แคมเปญ') + '</button>') + '</div></div>';
+    h += '<div class="ac-foot-note">หมายเหตุ: ใช้ได้กับบัญชี/เพจที่เฟสมีสิทธิ์เท่านั้น · คลิปหรือข้อความที่อ้างผลเกินจริง (เช่น ไม่มีผลข้างเคียง, รับประกันขยาย) เสี่ยงโฆษณาถูกปฏิเสธหรือบัญชีถูกจำกัด — ตรวจก่อนเปิดวิ่งทุกครั้ง</div></div>';
+    var ae = document.activeElement, fid = ae && ae.getAttribute && ae.getAttribute('oninput'), pos = ae && ae.selectionStart;
+    el.innerHTML = h;
+    if (fid) { var n2 = el.querySelector('[oninput="' + fid.replace(/"/g, '\\"') + '"]'); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (e) {} } }
+  }
+  function set(k, v, quiet) {
+    if ((S.busy || S.done) && k !== 'post') return;
+    if (k === 'n') v = +v;
+    S[k] = v;
+    if (k === 'fb') { S.page = ''; var f = curFb(); var pg = f ? (f.pages || []).filter(function (p) { return p.ads; })[0] : null; S.page = pg ? pg.id : ''; S.tplsFor = ''; pickAct(); }
+    if (k === 'page') { S.tplsFor = ''; pickAct(); }
+    if (k === 'act') { loadTpls(); }
+    if (k === 'src') { S.file = null; }
+    savePrefs();
+    if (quiet && (k === 'post' || k === 'msg' || k === 'head' || k === 'base' || k === 'ageMin' || k === 'ageMax' || k === 'budget')) { clearTimeout(set.t); set.t = setTimeout(render, k === 'msg' ? 600 : 250); return; }
+    render();
+  }
+  function open(el) {
+    document.querySelectorAll('[id$="View"]').forEach(function (v) { v.style.display = 'none'; });
+    document.querySelectorAll('.sb-item').forEach(function (i) { i.classList.remove('active'); });
+    var v = document.getElementById('acView'); if (v) v.style.display = '';
+    var it = el || document.getElementById('sb-adcreate'); if (it) it.classList.add('active');
+    window.scrollTo(0, 0); render(); load();
+  }
+  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { S.file = inp.files && inp.files[0] || null; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, reset: function () { S.done = false; S.log = []; S.file = null; S.post = ''; render(); } };
+  function place(item) { var a = document.getElementById('sb-alert'); if (a && item.nextSibling !== a) a.parentNode.insertBefore(item, a); }
+  function install() {
+    var anchor = document.getElementById('sb-alert'), wrap = document.querySelector('.content-wrap');
+    if (!anchor || !wrap) { if ((install.n = (install.n || 0) + 1) < 40) setTimeout(install, 500); return; }
+    if (document.getElementById('sb-adcreate')) return;
+    var item = document.createElement('div'); item.className = 'sb-item'; item.id = 'sb-adcreate';
+    item.innerHTML = '<span class="sb-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span><span>สร้างโฆษณา</span>';
+    item.onclick = function () { open(item); };
+    place(item); var n = 0, iv = setInterval(function () { place(item); if (++n > 30) clearInterval(iv); }, 1000);
+    var view = document.createElement('div'); view.id = 'acView'; view.style.display = 'none'; view.innerHTML = '<div id="acInner"></div>'; wrap.appendChild(view);
+    document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('.sb-item'); if (t && t.id !== 'sb-adcreate') { var v = document.getElementById('acView'); if (v) v.style.display = 'none'; } }, true);
+  }
+  var css = document.createElement('style');
+  css.textContent = [
+    '.ac-wrap{font-family:"IBM Plex Sans Thai","Sarabun",system-ui,sans-serif;color:#0F172A;background:#F5F6FA;padding:24px 28px 64px;min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;max-width:1100px}',
+    '.ac-wrap *{box-sizing:border-box}.ac-wrap h1{margin:0;font-size:26px;font-weight:700}.ac-wrap h3{margin:0 0 10px;font-size:15px}.ac-sub{font-size:13px;color:#475569;margin-top:4px;max-width:820px}',
+    '.ac-card{background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px 18px}',
+    '.ac-g{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.ac-g label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#475569;font-weight:600}.ac-g .full{grid-column:1/-1}',
+    '.ac-g select,.ac-g input,.ac-g textarea{font-family:inherit;font-size:14px;color:#0F172A;border:1px solid #CBD5E1;border-radius:9px;padding:9px 11px;background:#fff;width:100%;font-weight:400}.ac-g textarea{resize:vertical}',
+    '.ac-row{display:flex;align-items:center;gap:8px}.ac-row input{width:90px}',
+    '.ac-hint{font-size:11.5px;color:#64748B;font-weight:400}',
+    '.ac-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.ac-tabs button{font-family:inherit;font-size:13px;border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}.ac-tabs button.on{background:#1877F2;color:#fff;border-color:#1877F2}',
+    '.ac-prev{margin-top:14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7}',
+    '.ac-log{margin-top:12px;font-size:13px;line-height:1.7}.ac-log .ok{color:#15803D}.ac-log .bad{color:#B91C1C}',
+    '.ac-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.ac-btn{background:#1877F2;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;text-decoration:none}.ac-btn:disabled{opacity:.6}.ac-btn.ghost{background:#fff;color:#1877F2;border:1px solid #1877F2}',
+    '.ac-note{border-radius:10px;padding:10px 14px;font-size:14px}.ac-note.bad{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}',
+    '.ac-foot-note{font-size:12px;color:#64748B}.ac-warn{grid-column:1/-1;background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:10px;padding:9px 12px;font-size:12.5px}',
+    '@media(max-width:720px){.ac-g{grid-template-columns:1fr}.ac-wrap{padding:16px}}'
+  ].join('\n');
+  document.head.appendChild(css);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
+})();
