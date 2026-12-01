@@ -206,7 +206,7 @@
     var a1 = agg(rowsIn(rows, y, y)), a3 = agg(rows.filter(function (r) { return r.date < t && r.date >= dayShift(3); })), a7 = agg(rows.filter(function (r) { return r.date < t && r.date >= dayShift(7); })), aT = agg(rowsIn(rows, t, t));
     var out = [];
     var fk = fakeBuy(a3, S.acc) || fakeBuy(a7, S.acc);
-    if (fk) out.push(['warn', '⚠️ จำนวนซื้ออาจไม่จริง — ยอดขายเฉลี่ย ' + baht(fk.bill) + '/การซื้อ ต่ำกว่าราคาโปรถูกสุดของ ' + fk.pr + ' (' + baht(fk.mp) + ')', 'อย่าตัดสินจากต้นทุน/ซื้อ · ดู ROAS แทน (3 วัน ' + a3.roas.toFixed(2) + ' · 7 วัน ' + a7.roas.toFixed(2) + ') · เช็คยอดจริงกับหลังบ้าน']);
+    if (fk) out.push(['warn', fk.bill < 1 ? '⚠️ ข้อมูลไม่ตรงกัน — มีซื้อแต่ยอดขายเป็น ฿0' : '⚠️ จำนวนซื้ออาจไม่จริง — ยอดขายเฉลี่ย ' + baht(fk.bill) + '/การซื้อ ต่ำกว่าราคาโปรถูกสุดของ ' + fk.pr + ' (' + baht(fk.mp) + ')', fk.bill < 1 ? 'ทั้งต้นทุน/ซื้อ และ ROAS เชื่อไม่ได้ (ยอดซื้อไม่ได้ส่งมูลค่า หรือไม่ใช่ออเดอร์จริง) · เช็คยอดจริงกับหลังบ้านก่อนเพิ่มงบ' : 'อย่าตัดสินจากต้นทุน/ซื้อ · ดู ROAS แทน (3 วัน ' + a3.roas.toFixed(2) + ' · 7 วัน ' + a7.roas.toFixed(2) + ') · เช็คยอดจริงกับหลังบ้าน']);
     var cpaOk = !fk && a3.buy >= 2 && a3.rev > 0 && a3.cpa <= 200;
     var allHigh = a1.spend && a3.spend && a7.spend && a1.roas >= 2.5 && a3.roas >= 2.5 && a7.roas >= 2.5;
     if (allHigh) out.push(['good', 'ROAS ≥ 2.5 ทุกช่วง → เพิ่มเยอะได้ +500 ถึง +1,000', 'เมื่อวาน ' + a1.roas.toFixed(2) + ' · 3 วัน ' + a3.roas.toFixed(2) + ' · 7 วัน ' + a7.roas.toFixed(2)]);
