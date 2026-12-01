@@ -116,7 +116,7 @@
     if (!f || !pg || !S.act) { toast('เลือกเฟส เพจ และบัญชีก่อน'); return; }
     if (!(S.budget >= 100)) { toast('งบต่อตัวต้องอย่างน้อย 100'); return; }
     if (S.src === 'post' && !parsePost(S.post, pg.id)) { toast('ใส่ลิงก์โพสต์หรือเลขโพสต์ที่เป็นตัวเลข'); return; }
-    if (S.src !== 'post' && !S.file) { toast('เลือกไฟล์คลิปหรือรูปก่อน'); return; }
+    if (S.src !== 'post' && !S.file && !(S.src === 'video' && S.vidId)) { toast('เลือกไฟล์คลิปหรือรูปก่อน'); return; }
     if (S.src !== 'post' && !S.msg.trim()) { toast('ใส่แคปชันโฆษณาก่อน'); return; }
     if (!confirm('สร้าง ' + pl.length + ' แคมเปญ ในบัญชี ' + (accLabel(S.act)) + '\nเพจ ' + pg.name + ' · งบตลอดชีพตัวละ ฿' + fmt(S.budget) + ' · ' + (S.status === 'ACTIVE' ? 'เปิดวิ่งทันที' : 'ปิดไว้ก่อน') + '\nยืนยัน?')) return;
     S.busy = true; S.log = []; S.pid = ''; S.lastStory = ''; render();
@@ -130,8 +130,9 @@
         var story = parsePost(S.post, pg.id); log('ใช้โพสต์ ' + story);
         creative = { name: pl[0].name, object_story_id: story };
       } else if (S.src === 'video') {
-        var vkey = S.act + '|' + S.file.name + '|' + S.file.size, vid;
-        if (S.vidCache && S.vidCache.key === vkey) { vid = S.vidCache.id; log('ใช้คลิปที่อัปไว้แล้ว (video ' + vid + ') — ไม่ต้องอัปซ้ำ', 'ok'); }
+        var vkey = S.vidId ? 'id:' + S.vidId : S.act + '|' + S.file.name + '|' + S.file.size, vid;
+        if (S.vidId) { vid = S.vidId; log('ใช้คลิปที่อัปไว้แล้ว (video ' + vid + ') — ไม่ต้องอัปใหม่', 'ok'); }
+        else if (S.vidCache && S.vidCache.key === vkey) { vid = S.vidCache.id; log('ใช้คลิปที่อัปไว้แล้ว (video ' + vid + ') — ไม่ต้องอัปซ้ำ', 'ok'); }
         else { log('อัปคลิป 0%'); vid = await uploadVideo(S.file); S.vidCache = { key: vkey, id: vid }; log('อัปคลิปเสร็จ (video ' + vid + ')', 'ok'); }
         log('รอ Facebook ประมวลผลคลิป…'); var thumb = await waitVideo(vid); log('คลิปพร้อมใช้', 'ok');
         var vd = { video_id: vid, message: S.msg, image_url: thumb, call_to_action: CTA }; if (S.head.trim()) vd.title = S.head.trim();
@@ -223,6 +224,7 @@
     } else {
       h += '<div class="full ac-warn">⚠ อัปคลิป/รูปใหม่ใช้ได้เมื่อแอปของเฟส (Edwold Willcotts Token / NayTam) <b>เปิดเป็นสาธารณะ (Live)</b> แล้ว — ตอนนี้แอปยังอยู่โหมดพัฒนา Facebook จะไม่ให้สร้างโฆษณาจากไฟล์ใหม่ (อัปไฟล์ได้ แต่สร้างครีเอทีฟไม่ผ่าน)</div>';
       h += '<label class="full">' + (S.src === 'video' ? 'ไฟล์คลิป (mp4/mov)' : 'ไฟล์รูป (jpg/png)') + '<input type="file"' + (dis ? ' disabled' : '') + (S.file ? ' style="color:transparent"' : '') + ' title="เลือกไฟล์ใหม่" accept="' + (S.src === 'video' ? 'video/*' : 'image/*') + '" onchange="adCreateV2.file(this)"><span class="ac-hint">' + (S.file ? '<b style="color:#15803D">✓ เลือกไฟล์แล้ว:</b> ' + esc(S.file.name) + ' · ' + (S.file.size / 1048576).toFixed(1) + ' MB' + (S.src === 'video' && S.file.size > 200 * 1048576 ? ' · <b style="color:#B45309">ไฟล์ใหญ่ อัปนาน แนะนำย่อก่อน</b>' : '') : 'ยังไม่ได้เลือกไฟล์') + ' · โพสต์แบบไม่ขึ้นหน้าเพจ · ปุ่ม "ส่งข้อความ" ไป Messenger</span></label>';
+      if (S.src === 'video') h += '<label class="full">หรือใช้คลิปที่อัปไว้แล้ว — ใส่ video ID (ไม่ต้องอัปใหม่ · เปลี่ยนแคปชันได้)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.vidId || '') + '" placeholder="เช่น 1949193833114137" oninput="adCreateV2.set(\'vidId\',this.value.replace(/\\D/g,\'\'),1)"><span class="ac-hint">' + (S.vidId ? '<b style="color:#15803D">✓ จะใช้ video ' + esc(S.vidId) + '</b> — ไม่ต้องเลือกไฟล์' : 'คลิปต้องอยู่ในบัญชีโฆษณาที่เลือก · ดู video ID ได้จากบันทึกตอนอัป') + '</span></label>';
       if (S.file && S.fileUrl) h += '<div class="full ac-pv">' + (S.src === 'video' ? '<video src="' + S.fileUrl + '" controls muted playsinline preload="metadata"></video>' : '<img src="' + S.fileUrl + '" alt="">') + '<div class="ac-hint">พรีวิวไฟล์ในเครื่อง · ระบบจะอัปขึ้น Facebook ตอนกด <b>สร้าง</b> (มีแถบ % ให้ดูด้านล่าง)</div></div>';
       h += '<label class="full">แคปชัน<textarea rows="5"' + (dis ? ' disabled' : '') + ' oninput="adCreateV2.set(\'msg\',this.value,1)" placeholder="ข้อความโฆษณา">' + esc(S.msg) + '</textarea></label>';
       h += '<label class="full">หัวข้อ (ไม่บังคับ)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.head) + '" oninput="adCreateV2.set(\'head\',this.value,1)"></label>';
@@ -256,7 +258,7 @@
     if (k === 'tpl') { preTpl(); }
     if (k === 'src') { S.file = null; S.fileUrl = ''; }
     savePrefs();
-    if (quiet && (k === 'post' || k === 'msg' || k === 'head' || k === 'base' || k === 'ageMin' || k === 'ageMax' || k === 'budget')) { clearTimeout(set.t); set.t = setTimeout(render, k === 'msg' ? 600 : 250); return; }
+    if (quiet && (k === 'vidId' || k === 'post' || k === 'msg' || k === 'head' || k === 'base' || k === 'ageMin' || k === 'ageMax' || k === 'budget')) { clearTimeout(set.t); set.t = setTimeout(render, k === 'msg' ? 600 : 250); return; }
     render();
   }
   function open(el) {
