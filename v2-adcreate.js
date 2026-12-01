@@ -52,7 +52,7 @@
   }
   function modeKeys() { return S.mode === 'both' ? ['conv', 'buy'] : [S.mode]; }
   function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); }
-  function postNum() { if (S.pid) return S.pid; if (S.src === 'post' && curPage()) { var st = parsePost(S.post, curPage().id); if (st) return st.split('_')[1]; } return S.busy ? '' : (S.src === 'post' ? '[เลขโพสต์ — ใส่ลิงก์โพสต์ด้านบนก่อน]' : '[เลขโพสต์ใหม่ — ใส่ให้เองหลังสร้างเสร็จ]'); }
+  function postNum() { if (S.pid) return S.pid; if (S.src === 'post' && curPage()) { var st = parsePost(S.post, curPage().id); if (st) return st.split('_')[1]; } return S.busy ? '' : '[เลขโพสต์]'; }
   function withId(s, pid) { if (!pid || s.indexOf(pid) >= 0) return s; var m = /(สนทนา|การซื้อ)(?!.*(สนทนา|การซื้อ))/.exec(s); return m ? s.slice(0, m.index) + pid + ' ' + s.slice(m.index) : s + ' ' + pid; }
   /* เลขลำดับต่อจากโพสต์เดิม: นับจากแคมเปญในบัญชีที่ชื่อมีเลขโพสต์นี้ + ที่เพิ่งสร้างในหน้านี้ */
   try { S.seq = JSON.parse(localStorage.getItem('acSeq') || '{}'); } catch (e) { S.seq = {}; }
@@ -131,7 +131,7 @@
     if (S.src !== 'post' && !S.file && !(S.src === 'video' && S.vidId)) { toast('เลือกไฟล์คลิปหรือรูปก่อน'); return; }
     if (S.src !== 'post' && !S.msg.trim()) { toast('ใส่แคปชันโฆษณาก่อน'); return; }
     if (!confirm('สร้าง ' + pl.length + ' แคมเปญ ในบัญชี ' + (accLabel(S.act)) + '\nเพจ ' + pg.name + ' · งบตลอดชีพตัวละ ฿' + fmt(S.budget) + ' · ' + (S.status === 'ACTIVE' ? 'เปิดวิ่งทันที' : 'ปิดไว้ก่อน') + '\nยืนยัน?')) return;
-    S.busy = true; S.log = []; S.pid = ''; S.lastStory = ''; render();
+    S.busy = true; S.log = []; S.pid = ''; S.lastStory = ''; S.objs = []; render();
     var created = [];
     try {
       var off = S.when === 'tomorrow' ? 1 : 0, end = new Date(), start = null; end.setDate(end.getDate() + off); end.setHours(23, 59, 0, 0);
@@ -160,7 +160,7 @@
       else { log('สร้างครีเอทีฟ…'); try { cr = await G('POST', S.act + '/adcreatives', creative); S.crCache = { key: ckey, id: cr.id }; } catch (e) { var dev = /โหมดพัฒนา|development mode/i.test(e.message); throw new Error(dev ? 'แอปของเฟสนี้ยังอยู่ในโหมดพัฒนา — Facebook ไม่ให้สร้างโฆษณาจากคลิป/รูปใหม่จนกว่าจะเปิดแอปเป็นสาธารณะ (Live) · ใช้ "โพสต์เดิม" ได้ตามปกติ · ยังไม่ได้สร้างแคมเปญใด ๆ' : 'สร้างครีเอทีฟไม่ได้: ' + e.message + ' · ยังไม่ได้สร้างแคมเปญใด ๆ'); }
       S.log[S.log.length - 1] = { t: 'ครีเอทีฟพร้อม (' + cr.id + ')', c: 'ok' }; render(); }
       /* เลขโพสต์ของโฆษณา → ใส่ในชื่อแคมเปญ + ใช้รุมยิงต่อ */
-      if (S.src !== 'post') { try { var cs0 = await G('GET', cr.id + '?fields=effective_object_story_id,object_story_id'); S.lastStory = cs0.effective_object_story_id || cs0.object_story_id || ''; S.pid = S.lastStory.split('_')[1] || ''; } catch (e) {} }
+      if (S.src !== 'post') { for (var tr = 0; tr < 6 && !S.pid; tr++) { if (tr) { log('รอ Facebook สร้างโพสต์ของคลิป/รูป… (' + tr + '/5)'); await sleep(5000); } try { var cs0 = await G('GET', cr.id + '?fields=effective_object_story_id,object_story_id'); S.lastStory = cs0.effective_object_story_id || cs0.object_story_id || ''; S.pid = S.lastStory.split('_')[1] || ''; } catch (e) {} } }
       else { S.lastStory = parsePost(S.post, pg.id) || ''; S.pid = S.lastStory.split('_')[1] || ''; }
       pl = plan(); if (S.pid) log('เลขโพสต์ ' + S.pid + ' (ใส่ในชื่อแคมเปญแล้ว)', 'ok');
       /* 2) กลุ่มเป้าหมาย + ผู้ลงโฆษณาที่ยืนยันแล้ว (ข้อบังคับไทย) */
@@ -189,7 +189,8 @@
           if (attr) body.attribution_spec = attr;
           if (reg) { body.regional_regulated_categories = reg.regional_regulated_categories; body.regional_regulation_identities = reg.regional_regulation_identities; }
           var as = await G('POST', S.act + '/adsets', body);
-          await G('POST', S.act + '/ads', { name: p.name, adset_id: as.id, creative: { creative_id: cr.id }, status: S.status });
+          var ad0 = await G('POST', S.act + '/ads', { name: p.name, adset_id: as.id, creative: { creative_id: cr.id }, status: S.status });
+          (S.objs = S.objs || []).push({ c: cid, s: as.id, a: ad0 && ad0.id, n: p.name });
           created.push(p.name); log('✓ ' + p.name, 'ok');
           if (S.pid) { var mm = /^\((\d+)\.\)/.exec(p.name); if (mm) { S.seq[S.pid] = Math.max(S.seq[S.pid] || 0, +mm[1]); try { localStorage.setItem('acSeq', JSON.stringify(S.seq)); } catch (e) {} } }
         } catch (e) {
@@ -198,6 +199,16 @@
           if (i === 0) break;
         }
       }
+      /* 3.5) ถ้ายังไม่ได้เลขโพสต์ (คลิปยังประมวลผล) → รอแล้วเปลี่ยนชื่อแคมเปญที่สร้างให้มีเลขโพสต์ */
+      if (!S.pid && S.src !== 'post' && created.length) {
+        for (var tr2 = 0; tr2 < 6 && !S.pid; tr2++) { log('รอเลขโพสต์จาก Facebook เพื่อใส่ในชื่อ… (' + (tr2 + 1) + '/6)'); await sleep(10000); try { var cs1 = await G('GET', cr.id + '?fields=effective_object_story_id,object_story_id'); S.lastStory = cs1.effective_object_story_id || cs1.object_story_id || ''; S.pid = S.lastStory.split('_')[1] || ''; } catch (e) {} }
+        if (S.pid) {
+          for (var q = 0; q < (S.objs || []).length; q++) { var o = S.objs[q], nn = withId(o.n, S.pid); try { await G('POST', o.c, { name: nn }); if (o.s) await G('POST', o.s, { name: nn }); if (o.a) await G('POST', o.a, { name: nn }); var ci = created.indexOf(o.n); if (ci >= 0) created[ci] = nn; o.n = nn; var mq = /^\((\d+)\.\)/.exec(nn); if (mq) { S.seq[S.pid] = Math.max(S.seq[S.pid] || 0, +mq[1]); } } catch (e) { log('เปลี่ยนชื่อไม่สำเร็จ: ' + e.message, 'bad'); } }
+          try { localStorage.setItem('acSeq', JSON.stringify(S.seq)); } catch (e) {}
+          log('เลขโพสต์ ' + S.pid + ' (ใส่ในชื่อแคมเปญแล้ว)', 'ok');
+        } else { log('Facebook ยังไม่ส่งเลขโพสต์ — ชื่อแคมเปญยังไม่มีเลขโพสต์ (เปลี่ยนเองใน Ads Manager ได้)', 'bad'); }
+      }
+      S.objs = [];
       /* 4) กรอกยอดเก่า/ยอดใหม่ ให้ตัวที่สร้าง */
       if (created.length && window._fbNotesSave) {
         var prev = window.fbAccount, prevChk = window._fbNotesSkipCheck, ao = accOptions().filter(function (a) { return a.id === S.act; })[0];
