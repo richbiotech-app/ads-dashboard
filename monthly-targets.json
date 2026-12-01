@@ -1,314 +1,320 @@
 {
-  "months": {
-    "2026-11": {
-      "items": [
-        {
-          "product": "THE LORD",
-          "who": "ปาย",
-          "target": 1000000,
-          "ads": 58,
-          "cac": 0
-        },
-        {
-          "product": "JUDO",
-          "who": "ปาย",
-          "target": 1000000,
-          "ads": 58,
-          "cac": 0
-        },
-        {
-          "product": "Sopink",
-          "who": "พิม",
-          "target": 1700000,
-          "ads": 51,
-          "cac": 0
-        },
-        {
-          "product": "Wolf",
-          "who": "พิม",
-          "target": 1450000,
-          "ads": 51,
-          "cac": 0
-        },
-        {
-          "product": "เจ้าขุน",
-          "who": "มอส",
-          "target": 550000,
-          "ads": 58,
-          "cac": 0
-        },
-        {
-          "product": "OlymplusMax",
-          "who": "ปาย",
-          "target": 120000,
-          "ads": 40,
-          "cac": 0
-        },
-        {
-          "product": "Heavenplus+",
-          "who": "ปาย",
-          "target": 450000,
-          "ads": 50,
-          "cac": 0
-        },
-        {
-          "product": "Olymplus",
-          "who": "ปาย",
-          "target": 1100000,
-          "ads": 40,
-          "cac": 0
-        },
-        {
-          "product": "LIV CARE",
-          "who": "ปาย",
-          "target": 140000,
-          "ads": 55,
-          "cac": 0
-        },
-        {
-          "product": "BLING&SYN",
-          "who": "ปาย",
-          "target": 100000,
-          "ads": 65,
-          "cac": 0
-        },
-        {
-          "product": "Dragon Blood",
-          "who": "มอส",
-          "target": 200000,
-          "ads": 65,
-          "cac": 0
-        },
-        {
-          "product": "ขุนแผน",
-          "who": "บุ๋มบิ๋ม",
-          "target": 3500000,
-          "ads": 46,
-          "cac": 0
-        }
-      ],
-      "updatedAt": "2026-11-24T03:06:05.361Z",
-      "updatedBy": "นรุตม์ชัย นาควิจิตร"
+ "months": {
+  "2026-11": {
+   "items": [
+    {
+     "product": "THE LORD",
+     "who": "ปาย",
+     "target": 1000000,
+     "ads": 58,
+     "cac": 0
     },
-    "2026-12": {
-      "items": [
-        {
-          "product": "THE LORD",
-          "who": "ปาย",
-          "target": 1000000,
-          "ads": 58,
-          "cac": 0
-        },
-        {
-          "product": "JUDO",
-          "who": "ปาย",
-          "target": 1000000,
-          "ads": 58,
-          "cac": 0
-        },
-        {
-          "product": "Sopink",
-          "who": "พิม",
-          "target": 1000000,
-          "ads": 51,
-          "cac": 0
-        },
-        {
-          "product": "Wolf",
-          "who": "พิม",
-          "target": 1250000,
-          "ads": 51,
-          "cac": 0
-        },
-        {
-          "product": "เจ้าขุน",
-          "who": "มอส",
-          "target": 855000,
-          "ads": 58,
-          "cac": 0
-        },
-        {
-          "product": "OlymplusMax",
-          "who": "ปาย",
-          "target": 90000,
-          "ads": 40,
-          "cac": 0
-        },
-        {
-          "product": "Heavenplus+",
-          "who": "ปาย",
-          "target": 400000,
-          "ads": 50,
-          "cac": 0
-        },
-        {
-          "product": "Olymplus",
-          "who": "ปาย",
-          "target": 1500000,
-          "ads": 40,
-          "cac": 0
-        },
-        {
-          "product": "LIV CARE",
-          "who": "ปาย",
-          "target": 120000,
-          "ads": 60,
-          "cac": 0
-        },
-        {
-          "product": "BLING&SYN",
-          "who": "ปาย",
-          "target": 100000,
-          "ads": 65,
-          "cac": 0
-        },
-        {
-          "product": "Dragon Blood",
-          "who": "มอส",
-          "target": 350000,
-          "ads": 65,
-          "cac": 0
-        },
-        {
-          "product": "ขุนแผน",
-          "who": "บุ๋มบิ๋ม",
-          "target": 5000000,
-          "ads": 50,
-          "cac": 0
-        }
-      ],
-      "updatedAt": "2026-11-27T09:57:22.086Z",
-      "updatedBy": "Claude (ตามที่นรุตม์ชัยสั่ง)"
+    {
+     "product": "JUDO",
+     "who": "ปาย",
+     "target": 1000000,
+     "ads": 58,
+     "cac": 0
+    },
+    {
+     "product": "Sopink",
+     "who": "พิม",
+     "target": 1700000,
+     "ads": 51,
+     "cac": 0
+    },
+    {
+     "product": "Wolf",
+     "who": "พิม",
+     "target": 1450000,
+     "ads": 51,
+     "cac": 0
+    },
+    {
+     "product": "เจ้าขุน",
+     "who": "มอส",
+     "target": 550000,
+     "ads": 58,
+     "cac": 0
+    },
+    {
+     "product": "OlymplusMax",
+     "who": "ปาย",
+     "target": 120000,
+     "ads": 40,
+     "cac": 0
+    },
+    {
+     "product": "Heavenplus+",
+     "who": "ปาย",
+     "target": 450000,
+     "ads": 50,
+     "cac": 0
+    },
+    {
+     "product": "Olymplus",
+     "who": "ปาย",
+     "target": 1100000,
+     "ads": 40,
+     "cac": 0
+    },
+    {
+     "product": "LIV CARE",
+     "who": "ปาย",
+     "target": 140000,
+     "ads": 55,
+     "cac": 0
+    },
+    {
+     "product": "BLING&SYN",
+     "who": "ปาย",
+     "target": 100000,
+     "ads": 65,
+     "cac": 0
+    },
+    {
+     "product": "Dragon Blood",
+     "who": "มอส",
+     "target": 200000,
+     "ads": 65,
+     "cac": 0
+    },
+    {
+     "product": "ขุนแผน",
+     "who": "บุ๋มบิ๋ม",
+     "target": 3500000,
+     "ads": 46,
+     "cac": 0
     }
+   ],
+   "updatedAt": "2026-11-24T03:06:05.361Z",
+   "updatedBy": "นรุตม์ชัย นาควิจิตร"
   },
-  "_history": [
+  "2026-12": {
+   "items": [
     {
-      "t": "2026-11-12T10:00:00.000Z",
-      "by": "Admin",
-      "month": "2026-11",
-      "txt": "ตั้งเป้า พ.ย. 2569 จากตารางเป้าค่าคอมเดือน 11 (12 สินค้า)"
+     "product": "THE LORD",
+     "who": "ปาย",
+     "target": 1100000,
+     "ads": 58,
+     "cac": 0
     },
     {
-      "t": "2026-11-12T10:29:13.752Z",
-      "by": "Claude",
-      "month": "2026-11",
-      "txt": "อัปเดตยอดขายจาก CasperCall 1–11 พ.ย. (11 สินค้า · BLING&SYN ยังไม่มีค่าแอดใน CasperCall)"
+     "product": "JUDO",
+     "who": "ปาย",
+     "target": 1100000,
+     "ads": 58,
+     "cac": 0
     },
     {
-      "t": "2026-11-13T04:38:45.096Z",
-      "by": "Claude",
-      "month": "2026-11",
-      "txt": "อัปเดตยอด CasperCall เจ้าขุน ถึง 12 พ.ย."
+     "product": "Sopink",
+     "who": "พิม",
+     "target": 1100000,
+     "ads": 51,
+     "cac": 0
     },
     {
-      "t": "2026-11-16T09:09:31.963Z",
-      "by": "Claude",
-      "month": "2026-11",
-      "txt": "อัปเดตยอด CasperCall 1–15 พ.ย. (11 สินค้า)"
+     "product": "Wolf",
+     "who": "พิม",
+     "target": 1350000,
+     "ads": 51,
+     "cac": 0
     },
     {
-      "t": "2026-11-24T03:06:05.361Z",
-      "by": "นรุตม์ชัย นาควิจิตร",
-      "month": "2026-11",
-      "txt": "เป้าพ.ย. 2569: บันทึก (ไม่มีการเปลี่ยน)"
+     "product": "เจ้าขุน",
+     "who": "มอส",
+     "target": 900000,
+     "ads": 58,
+     "cac": 0
     },
     {
-      "t": "2026-11-27T09:57:22.086Z",
-      "by": "Claude",
-      "month": "2026-12",
-      "txt": "ตั้งเป้า ธ.ค. 2569 ตามตารางเป้าค่าคอมเดือน 12 รวม CS (12 สินค้า · ยอดยิงรวม 12,665,000 · ยอดขายรวม ~25.0M)"
+     "product": "OlymplusMax",
+     "who": "ปาย",
+     "target": 120000,
+     "ads": 40,
+     "cac": 0
+    },
+    {
+     "product": "Heavenplus+",
+     "who": "ปาย",
+     "target": 450000,
+     "ads": 50,
+     "cac": 0
+    },
+    {
+     "product": "Olymplus",
+     "who": "ปาย",
+     "target": 1500000,
+     "ads": 40,
+     "cac": 0
+    },
+    {
+     "product": "LIV CARE",
+     "who": "ปาย",
+     "target": 140000,
+     "ads": 60,
+     "cac": 0
+    },
+    {
+     "product": "BLING&SYN",
+     "who": "ปาย",
+     "target": 100000,
+     "ads": 65,
+     "cac": 0
+    },
+    {
+     "product": "Dragon Blood",
+     "who": "มอส",
+     "target": 500000,
+     "ads": 65,
+     "cac": 0
+    },
+    {
+     "product": "ขุนแผน",
+     "who": "บุ๋มบิ๋ม",
+     "target": 5000000,
+     "ads": 50,
+     "cac": 0
     }
-  ],
-  "_casper": {
-    "2026-11": {
-      "เจ้าขุน": {
-        "adsAmt": 385417,
-        "sales": 562650,
-        "orders": 1495,
-        "through": "2026-11-15",
-        "src": "CasperCall กาแฟเจ้าขุน · ซุปนุ๊ก",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "Heavenplus+": {
-        "adsAmt": 169554,
-        "sales": 307653,
-        "orders": 606,
-        "through": "2026-11-15",
-        "src": "CasperCall เฮฟเว่นพลัส · ซุปนุ๊ก",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "THE LORD": {
-        "adsAmt": 492527,
-        "sales": 700914,
-        "orders": 1926,
-        "through": "2026-11-15",
-        "src": "CasperCall เดอะลอร์ด · ซุปนุ๊ก",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "Wolf": {
-        "adsAmt": 566675,
-        "sales": 1047427,
-        "orders": 3668,
-        "through": "2026-11-15",
-        "src": "CasperCall วูล์ฟ · ซุปนุ๊ก",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "Olymplus": {
-        "adsAmt": 607269,
-        "sales": 1239297,
-        "orders": 2433,
-        "through": "2026-11-15",
-        "src": "CasperCall โอลิมพลัส · Au Supad1",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "Dragon Blood": {
-        "adsAmt": 355099,
-        "sales": 657712,
-        "orders": 1872,
-        "through": "2026-11-15",
-        "src": "CasperCall ดราก้อนบลัท · Au Supad1",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "JUDO": {
-        "adsAmt": 428070,
-        "sales": 678372,
-        "orders": 835,
-        "through": "2026-11-15",
-        "src": "CasperCall จูโด้ · Au Supad1",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "ขุนแผน": {
-        "adsAmt": 2368180,
-        "sales": 4167916,
-        "orders": 14082,
-        "through": "2026-11-15",
-        "src": "CasperCall ขุนแผน · Au Supad1",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "OlymplusMax": {
-        "adsAmt": 47863,
-        "sales": 95633,
-        "orders": 152,
-        "through": "2026-11-15",
-        "src": "CasperCall โอลิมพลัสแม็กซ์ · Au Supad1",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "LIV CARE": {
-        "adsAmt": 61836,
-        "sales": 84081,
-        "orders": 88,
-        "through": "2026-11-15",
-        "src": "CasperCall ลีฟแคร์ · ซุปน้ำผึ้ง",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      },
-      "Sopink": {
-        "adsAmt": 469642,
-        "sales": 928388,
-        "orders": 2371,
-        "through": "2026-11-15",
-        "src": "CasperCall โซพิงค์ · ซุปน้ำผึ้ง",
-        "pulledAt": "2026-11-16T09:09:31.963Z"
-      }
-    }
+   ],
+   "updatedAt": "2026-12-01T04:20:03.766Z",
+   "updatedBy": "Claude (ตามที่นรุตม์ชัยสั่ง)"
   }
+ },
+ "_history": [
+  {
+   "t": "2026-11-12T10:00:00.000Z",
+   "by": "Admin",
+   "month": "2026-11",
+   "txt": "ตั้งเป้า พ.ย. 2569 จากตารางเป้าค่าคอมเดือน 11 (12 สินค้า)"
+  },
+  {
+   "t": "2026-11-12T10:29:13.752Z",
+   "by": "Claude",
+   "month": "2026-11",
+   "txt": "อัปเดตยอดขายจาก CasperCall 1–11 พ.ย. (11 สินค้า · BLING&SYN ยังไม่มีค่าแอดใน CasperCall)"
+  },
+  {
+   "t": "2026-11-13T04:38:45.096Z",
+   "by": "Claude",
+   "month": "2026-11",
+   "txt": "อัปเดตยอด CasperCall เจ้าขุน ถึง 12 พ.ย."
+  },
+  {
+   "t": "2026-11-16T09:09:31.963Z",
+   "by": "Claude",
+   "month": "2026-11",
+   "txt": "อัปเดตยอด CasperCall 1–15 พ.ย. (11 สินค้า)"
+  },
+  {
+   "t": "2026-11-24T03:06:05.361Z",
+   "by": "นรุตม์ชัย นาควิจิตร",
+   "month": "2026-11",
+   "txt": "เป้าพ.ย. 2569: บันทึก (ไม่มีการเปลี่ยน)"
+  },
+  {
+   "t": "2026-11-27T09:57:22.086Z",
+   "by": "Claude",
+   "month": "2026-12",
+   "txt": "ตั้งเป้า ธ.ค. 2569 ตามตารางเป้าค่าคอมเดือน 12 รวม CS (12 สินค้า · ยอดยิงรวม 12,665,000 · ยอดขายรวม ~25.0M)"
+  },
+  {
+   "t": "2026-12-01T04:20:03.766Z",
+   "by": "Claude",
+   "month": "2026-12",
+   "txt": "ปรับเป้า ธ.ค. 2569 ตามตารางใหม่ (ยอดยิงรวม 13,360,000 · ยอดขายรวม ~26.26M): THE LORD 1000000→1100000, JUDO 1000000→1100000, Sopink 1000000→1100000, Wolf 1250000→1350000, เจ้าขุน 855000→900000, OlymplusMax 90000→120000, Heavenplus+ 400000→450000, LIV CARE 120000→140000, Dragon Blood 350000→500000"
+  }
+ ],
+ "_casper": {
+  "2026-11": {
+   "เจ้าขุน": {
+    "adsAmt": 385417,
+    "sales": 562650,
+    "orders": 1495,
+    "through": "2026-11-15",
+    "src": "CasperCall กาแฟเจ้าขุน · ซุปนุ๊ก",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "Heavenplus+": {
+    "adsAmt": 169554,
+    "sales": 307653,
+    "orders": 606,
+    "through": "2026-11-15",
+    "src": "CasperCall เฮฟเว่นพลัส · ซุปนุ๊ก",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "THE LORD": {
+    "adsAmt": 492527,
+    "sales": 700914,
+    "orders": 1926,
+    "through": "2026-11-15",
+    "src": "CasperCall เดอะลอร์ด · ซุปนุ๊ก",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "Wolf": {
+    "adsAmt": 566675,
+    "sales": 1047427,
+    "orders": 3668,
+    "through": "2026-11-15",
+    "src": "CasperCall วูล์ฟ · ซุปนุ๊ก",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "Olymplus": {
+    "adsAmt": 607269,
+    "sales": 1239297,
+    "orders": 2433,
+    "through": "2026-11-15",
+    "src": "CasperCall โอลิมพลัส · Au Supad1",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "Dragon Blood": {
+    "adsAmt": 355099,
+    "sales": 657712,
+    "orders": 1872,
+    "through": "2026-11-15",
+    "src": "CasperCall ดราก้อนบลัท · Au Supad1",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "JUDO": {
+    "adsAmt": 428070,
+    "sales": 678372,
+    "orders": 835,
+    "through": "2026-11-15",
+    "src": "CasperCall จูโด้ · Au Supad1",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "ขุนแผน": {
+    "adsAmt": 2368180,
+    "sales": 4167916,
+    "orders": 14082,
+    "through": "2026-11-15",
+    "src": "CasperCall ขุนแผน · Au Supad1",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "OlymplusMax": {
+    "adsAmt": 47863,
+    "sales": 95633,
+    "orders": 152,
+    "through": "2026-11-15",
+    "src": "CasperCall โอลิมพลัสแม็กซ์ · Au Supad1",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "LIV CARE": {
+    "adsAmt": 61836,
+    "sales": 84081,
+    "orders": 88,
+    "through": "2026-11-15",
+    "src": "CasperCall ลีฟแคร์ · ซุปน้ำผึ้ง",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   },
+   "Sopink": {
+    "adsAmt": 469642,
+    "sales": 928388,
+    "orders": 2371,
+    "through": "2026-11-15",
+    "src": "CasperCall โซพิงค์ · ซุปน้ำผึ้ง",
+    "pulledAt": "2026-11-16T09:09:31.963Z"
+   }
+  }
+ }
 }
