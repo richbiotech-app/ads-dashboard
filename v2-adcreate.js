@@ -52,7 +52,9 @@
   }
   function modeKeys() { return S.mode === 'both' ? ['conv', 'buy'] : [S.mode]; }
   function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); }
-  function plan() { var out = [], no = 0, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' (ระบบ)'; modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(0' + no + '.) ' + swapGoal(b, k) + tail).trim(), goal: GOAL[k] }); } }); return out; }
+  function postNum() { if (S.pid) return S.pid; if (S.src === 'post' && curPage()) { var st = parsePost(S.post, curPage().id); if (st) return st.split('_')[1]; } return S.busy ? '' : '[เลขโพสต์]'; }
+  function withId(s, pid) { if (!pid || s.indexOf(pid) >= 0) return s; var m = /(สนทนา|การซื้อ)(?!.*(สนทนา|การซื้อ))/.exec(s); return m ? s.slice(0, m.index) + pid + ' ' + s.slice(m.index) : s + ' ' + pid; }
+  function plan() { var out = [], no = 0, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' (ระบบ)', pid = postNum(); modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(0' + no + '.) ' + withId(swapGoal(b, k), pid) + tail).trim(), goal: GOAL[k] }); } }); return out; }
   function parsePost(v, pageId) {
     v = String(v || '').trim(); if (!v) return null;
     if (/^\d+_\d+$/.test(v)) return v;
@@ -115,7 +117,7 @@
     if (S.src !== 'post' && !S.file) { toast('เลือกไฟล์คลิปหรือรูปก่อน'); return; }
     if (S.src !== 'post' && !S.msg.trim()) { toast('ใส่แคปชันโฆษณาก่อน'); return; }
     if (!confirm('สร้าง ' + pl.length + ' แคมเปญ ในบัญชี ' + (accLabel(S.act)) + '\nเพจ ' + pg.name + ' · งบตลอดชีพตัวละ ฿' + fmt(S.budget) + ' · ' + (S.status === 'ACTIVE' ? 'เปิดวิ่งทันที' : 'ปิดไว้ก่อน') + '\nยืนยัน?')) return;
-    S.busy = true; S.log = []; render();
+    S.busy = true; S.log = []; S.pid = ''; S.lastStory = ''; render();
     var created = [];
     try {
       var off = S.when === 'tomorrow' ? 1 : 0, end = new Date(), start = null; end.setDate(end.getDate() + off); end.setHours(23, 59, 0, 0);
@@ -142,6 +144,10 @@
       if (S.crCache && S.crCache.key === ckey) { cr = { id: S.crCache.id }; log('ใช้ครีเอทีฟที่สร้างไว้แล้ว (' + cr.id + ')', 'ok'); }
       else { log('สร้างครีเอทีฟ…'); try { cr = await G('POST', S.act + '/adcreatives', creative); S.crCache = { key: ckey, id: cr.id }; } catch (e) { var dev = /โหมดพัฒนา|development mode/i.test(e.message); throw new Error(dev ? 'แอปของเฟสนี้ยังอยู่ในโหมดพัฒนา — Facebook ไม่ให้สร้างโฆษณาจากคลิป/รูปใหม่จนกว่าจะเปิดแอปเป็นสาธารณะ (Live) · ใช้ "โพสต์เดิม" ได้ตามปกติ · ยังไม่ได้สร้างแคมเปญใด ๆ' : 'สร้างครีเอทีฟไม่ได้: ' + e.message + ' · ยังไม่ได้สร้างแคมเปญใด ๆ'); }
       S.log[S.log.length - 1] = { t: 'ครีเอทีฟพร้อม (' + cr.id + ')', c: 'ok' }; render(); }
+      /* เลขโพสต์ของโฆษณา → ใส่ในชื่อแคมเปญ + ใช้รุมยิงต่อ */
+      if (S.src !== 'post') { try { var cs0 = await G('GET', cr.id + '?fields=effective_object_story_id,object_story_id'); S.lastStory = cs0.effective_object_story_id || cs0.object_story_id || ''; S.pid = S.lastStory.split('_')[1] || ''; } catch (e) {} }
+      else { S.lastStory = parsePost(S.post, pg.id) || ''; S.pid = S.lastStory.split('_')[1] || ''; }
+      pl = plan(); if (S.pid) log('เลขโพสต์ ' + S.pid + ' (ใส่ในชื่อแคมเปญแล้ว)', 'ok');
       /* 2) กลุ่มเป้าหมาย + ผู้ลงโฆษณาที่ยืนยันแล้ว (ข้อบังคับไทย) */
       var tg = null, reg = null, attr = null;
       if (S.tpl) { var ts = await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
@@ -232,7 +238,7 @@
     h += '<label class="full">ชื่อแคมเปญ (ระบบเติมเลขนำหน้า + แบบ + (ระบบ) ให้)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.base) + '" placeholder="เช่น ผู้เชี่ยวชาญ (ดล) wild horse X Noedit" oninput="adCreateV2.set(\'base\',this.value,1)"></label>';
     h += '</div><div class="ac-prev"><div class="ac-hint">จะสร้าง ' + pl.length + ' แคมเปญ · งบรวม ฿' + fmt(pl.length * S.budget) + ' · ' + (S.status === 'ACTIVE' ? '<b style="color:#B91C1C">เริ่มใช้เงินทันที</b>' : 'ปิดไว้ก่อน') + '</div>' + pl.map(function (p) { return '<div>• ' + esc(p.name) + '</div>'; }).join('') + '</div>';
     if (S.log.length) h += '<div class="ac-log">' + S.log.map(function (l) { return '<div class="' + l.c + '">' + esc(l.t) + '</div>'; }).join('') + '</div>';
-    h += '<div class="ac-foot">' + (S.done ? '<a class="ac-btn ghost" target="_blank" rel="noopener" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + esc(String(S.act).replace('act_', '')) + '">เปิด Ads Manager</a><button class="ac-btn" onclick="adCreateV2.reset()">สร้างอีกชุด</button>' : '<button class="ac-btn"' + (S.busy ? ' disabled' : '') + ' onclick="adCreateV2.run()">' + (S.busy ? 'กำลังสร้าง…' : 'สร้าง ' + pl.length + ' แคมเปญ') + '</button>') + '</div></div>';
+    h += '<div class="ac-foot">' + (S.done ? '<a class="ac-btn ghost" target="_blank" rel="noopener" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + esc(String(S.act).replace('act_', '')) + '">เปิด Ads Manager</a>' + (S.lastStory ? '<button class="ac-btn ghost" onclick="adCreateV2.again()">รุมยิงโพสต์นี้ต่อ</button>' : '') + '<button class="ac-btn" onclick="adCreateV2.reset()">สร้างอีกชุด</button>' : '<button class="ac-btn"' + (S.busy ? ' disabled' : '') + ' onclick="adCreateV2.run()">' + (S.busy ? 'กำลังสร้าง…' : 'สร้าง ' + pl.length + ' แคมเปญ') + '</button>') + '</div></div>';
     h += '<div class="ac-foot-note">หมายเหตุ: ใช้ได้กับบัญชี/เพจที่เฟสมีสิทธิ์เท่านั้น · คลิปหรือข้อความที่อ้างผลเกินจริง (เช่น ไม่มีผลข้างเคียง, รับประกันขยาย) เสี่ยงโฆษณาถูกปฏิเสธหรือบัญชีถูกจำกัด — ตรวจก่อนเปิดวิ่งทุกครั้ง</div></div>';
     var ae = document.activeElement, fid = ae && ae.getAttribute && ae.getAttribute('oninput'), pos = ae && ae.selectionStart;
     el.innerHTML = h;
@@ -257,7 +263,7 @@
     var it = el || document.getElementById('sb-adcreate'); if (it) it.classList.add('active');
     window.scrollTo(0, 0); render(); load();
   }
-  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { if (S.fileUrl) { try { URL.revokeObjectURL(S.fileUrl); } catch (e) {} } S.file = inp.files && inp.files[0] || null; S.fileUrl = S.file ? URL.createObjectURL(S.file) : ''; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, reset: function () { S.done = false; S.log = []; S.file = null; S.post = ''; render(); } };
+  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { if (S.fileUrl) { try { URL.revokeObjectURL(S.fileUrl); } catch (e) {} } S.file = inp.files && inp.files[0] || null; S.fileUrl = S.file ? URL.createObjectURL(S.file) : ''; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, again: function () { var st = S.lastStory, m = S.mode; S.done = false; S.log = []; S.file = null; S.fileUrl = ''; S.src = 'post'; S.post = st; S.pid = ''; S.mode = m === 'conv' ? 'buy' : m === 'buy' ? 'conv' : 'buy'; S.lastStory = ''; render(); window.scrollTo(0, 0); }, reset: function () { S.pid = ''; S.lastStory = ''; S.done = false; S.log = []; S.file = null; S.post = ''; render(); } };
   function place(item) { var a = document.getElementById('sb-alert'); if (a && item.nextSibling !== a) a.parentNode.insertBefore(item, a); }
   function install() {
     var anchor = document.getElementById('sb-alert'), wrap = document.querySelector('.content-wrap');
