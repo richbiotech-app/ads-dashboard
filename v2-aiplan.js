@@ -47,14 +47,21 @@
   function cpaGroup(c) { return /ปลุกตื่น/.test(c.n) || /Patthadon|Katillaug/.test(c.a); }
 
   /* ── กติกา (ชุดเดียวกับที่ Claude ใช้กรอกทุกวัน) · P = ค่าที่เรียนรู้ ── */
+  var MIN_PRICE = { 'เจ้าขุน': 350, 'Heavenplus+': 199, 'Olymplus': 199, 'JUDO': 538, 'THE LORD': 199, 'Dragon Blood': 290, 'ขุนแผน': 199, 'OlymplusMax': 249, 'LIV CARE': 350, 'BLING&SYN': 249, 'Sopink': 199, 'Wolf': 199 };
+  function fakeBuy(m) { var mp = MIN_PRICE[S.prod], b = m.d3[2], r = m.d3[1]; if (!mp || !(b >= 2)) return 0; var bill = r / b; return bill < mp * 0.8 ? Math.round(bill) : 0; }
   function decide(c, m, old, closedRun, P, over) {
-    var nw = old, why = 'คง', up = over ? Math.min(P.up, 1.2) : P.up;
-    if (cpaGroup(c)) {
+    var r0 = decide0(c, m, old, closedRun, P, over), fk = fakeBuy(m);
+    if (fk) r0.why = '⚠️ ซื้ออาจไม่จริง (บิลเฉลี่ย ฿' + fk + ' < ราคาโปรถูกสุด) · ' + r0.why;
+    return r0;
+  }
+  function decide0(c, m, old, closedRun, P, over) {
+    var nw = old, why = 'คง', up = over ? Math.min(P.up, 1.2) : P.up, fk0 = fakeBuy(m);
+    if (cpaGroup(c) && !fk0) {
       if (m.d3[0] >= 600 && m.d3[2] === 0 && !closedRun) { nw = old <= 200 ? 'ปิด' : R100(old * 0.7); why = 'กลุ่มดู ฿/ซื้อ · 3 วันไม่มีซื้อ'; }
       else if (m.cpa <= 150 && m.y[0] >= 0.5 * old) { nw = Math.max(R100(old * up), old + 200); why = 'กลุ่มดู ฿/ซื้อ · ฿' + Math.round(m.cpa) + '/ซื้อ'; }
       else if (m.cpa > 260 && old >= 400) { nw = R100(old * 0.7); why = 'กลุ่มดู ฿/ซื้อ · ฿/ซื้อสูง'; }
     } else if (m.isNew) {
-      if (m.d3[0] >= 400 && m.r3 >= 2.5 && m.cpa <= 200) { nw = R100(old * Math.max(up, 1.2)); why = 'ตัวใหม่ติดเร็ว'; }
+      if (m.d3[0] >= 400 && m.r3 >= 2.5 && (fk0 || m.cpa <= 200)) { nw = R100(old * Math.max(up, 1.2)); why = 'ตัวใหม่ติดเร็ว'; }
       else if (m.newOld && m.allS >= 180 && m.allP === 0) { nw = 'ปิด'; why = 'ตัวใหม่ยิงแล้วไม่มีซื้อ'; }
       else why = 'ตัวใหม่ รอดูก่อน';
     } else if (m.r3 < P.cR && m.r7 < P.cR && m.d7[0] >= 600) { nw = 'ปิด'; why = 'ROAS 3 วัน/7 วัน < ' + P.cR; }
