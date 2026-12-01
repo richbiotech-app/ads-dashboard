@@ -54,7 +54,19 @@
   function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); }
   function postNum() { if (S.pid) return S.pid; if (S.src === 'post' && curPage()) { var st = parsePost(S.post, curPage().id); if (st) return st.split('_')[1]; } return S.busy ? '' : '[เลขโพสต์]'; }
   function withId(s, pid) { if (!pid || s.indexOf(pid) >= 0) return s; var m = /(สนทนา|การซื้อ)(?!.*(สนทนา|การซื้อ))/.exec(s); return m ? s.slice(0, m.index) + pid + ' ' + s.slice(m.index) : s + ' ' + pid; }
-  function plan() { var out = [], no = 0, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' (ระบบ)', pid = postNum(); modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(0' + no + '.) ' + withId(swapGoal(b, k), pid) + tail).trim(), goal: GOAL[k] }); } }); return out; }
+  /* เลขลำดับต่อจากโพสต์เดิม: นับจากแคมเปญในบัญชีที่ชื่อมีเลขโพสต์นี้ + ที่เพิ่งสร้างในหน้านี้ */
+  try { S.seq = JSON.parse(localStorage.getItem('acSeq') || '{}'); } catch (e) { S.seq = {}; }
+  S.cnt = {};
+  function startNo() { var pid = postNum(); if (!pid || pid.charAt(0) === '[') return 1; return Math.max((S.seq || {})[pid] || 0, S.cnt[S.act + '|' + pid] || 0) + 1; }
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function loadCount() {
+    var pid = postNum(); if (!S.act || !pid || pid.charAt(0) === '[') return; var key = S.act + '|' + pid; if (S.cnt[key] != null) return; S.cnt[key] = 0;
+    G('GET', S.act + '/campaigns?fields=name&limit=200&filtering=' + encodeURIComponent(JSON.stringify([{ field: 'name', operator: 'CONTAIN', value: pid }]))).then(function (j) {
+      var mx = 0; (j.data || []).forEach(function (c) { var m = /^\(?\(?0*(\d+)\.\)/.exec(c.name); mx = Math.max(mx, m ? +m[1] : 1); }); mx = Math.max(mx, (j.data || []).length);
+      S.cnt[key] = mx; if (mx) render();
+    }).catch(function () {});
+  }
+  function plan() { var out = [], no = startNo() - 1, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' (ระบบ)', pid = postNum(); modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(' + pad(no) + '.) ' + withId(swapGoal(b, k), pid) + tail).trim(), goal: GOAL[k] }); } }); return out; }
   function parsePost(v, pageId) {
     v = String(v || '').trim(); if (!v) return null;
     if (/^\d+_\d+$/.test(v)) return v;
@@ -179,6 +191,7 @@
           var as = await G('POST', S.act + '/adsets', body);
           await G('POST', S.act + '/ads', { name: p.name, adset_id: as.id, creative: { creative_id: cr.id }, status: S.status });
           created.push(p.name); log('✓ ' + p.name, 'ok');
+          if (S.pid) { var mm = /^\((\d+)\.\)/.exec(p.name); if (mm) { S.seq[S.pid] = Math.max(S.seq[S.pid] || 0, +mm[1]); try { localStorage.setItem('acSeq', JSON.stringify(S.seq)); } catch (e) {} } }
         } catch (e) {
           log('✗ ' + p.name + ' — ' + e.message, 'bad');
           if (cid) { try { await G('POST', cid, { status: 'DELETED' }); } catch (e2) {} }
@@ -256,6 +269,7 @@
     if (k === 'page') { S.tplsFor = ''; pickAct(); }
     if (k === 'act') { loadTpls(); }
     if (k === 'tpl') { preTpl(); }
+    if (k === 'post' || k === 'act' || k === 'page' || k === 'src') { clearTimeout(set.lc); set.lc = setTimeout(loadCount, 600); }
     if (k === 'src') { S.file = null; S.fileUrl = ''; }
     savePrefs();
     if (quiet && (k === 'vidId' || k === 'post' || k === 'msg' || k === 'head' || k === 'base' || k === 'ageMin' || k === 'ageMax' || k === 'budget')) { clearTimeout(set.t); set.t = setTimeout(render, k === 'msg' ? 600 : 250); return; }
@@ -268,7 +282,7 @@
     var it = el || document.getElementById('sb-adcreate'); if (it) it.classList.add('active');
     window.scrollTo(0, 0); render(); load();
   }
-  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { if (S.fileUrl) { try { URL.revokeObjectURL(S.fileUrl); } catch (e) {} } S.file = inp.files && inp.files[0] || null; S.fileUrl = S.file ? URL.createObjectURL(S.file) : ''; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, again: function () { var st = S.lastStory, m = S.mode; S.done = false; S.log = []; S.file = null; S.fileUrl = ''; S.src = 'post'; S.post = st; S.pid = ''; S.mode = m === 'conv' ? 'buy' : m === 'buy' ? 'conv' : 'buy'; S.lastStory = ''; render(); window.scrollTo(0, 0); }, reset: function () { S.pid = ''; S.lastStory = ''; S.done = false; S.log = []; S.file = null; S.post = ''; render(); } };
+  window.adCreateV2 = { open: open, set: set, run: run, file: function (inp) { if (S.fileUrl) { try { URL.revokeObjectURL(S.fileUrl); } catch (e) {} } S.file = inp.files && inp.files[0] || null; S.fileUrl = S.file ? URL.createObjectURL(S.file) : ''; if (S.file && !S.base) S.base = S.file.name.replace(/\.[^.]+$/, ''); render(); }, again: function () { var st = S.lastStory, m = S.mode; S.done = false; S.log = []; S.file = null; S.fileUrl = ''; S.src = 'post'; S.post = st; S.pid = ''; S.mode = m === 'conv' ? 'buy' : m === 'buy' ? 'conv' : 'buy'; S.lastStory = ''; loadCount(); render(); window.scrollTo(0, 0); }, reset: function () { var st = S.lastStory; S.pid = ''; S.lastStory = ''; S.done = false; S.log = []; S.file = null; S.fileUrl = ''; S.vidId = ''; S.post = st || ''; if (st) { S.src = 'post'; loadCount(); } render(); window.scrollTo(0, 0); } };
   function place(item) { var a = document.getElementById('sb-alert'); if (a && item.nextSibling !== a) a.parentNode.insertBefore(item, a); }
   function install() {
     var anchor = document.getElementById('sb-alert'), wrap = document.querySelector('.content-wrap');
