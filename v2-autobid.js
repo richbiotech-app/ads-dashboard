@@ -1,4 +1,4 @@
-/* v2-autobid.js — ยิงอัตโนมัติรายวัน (ตั้งกติกาต่อเพจ) · Claude 1 ธ.ค. 2569
+/* v2-autobid.js — วิเคราะห์อัตโนมัติ (ตั้งกติกาต่อเพจ) · Claude 1 ธ.ค. 2569
    Worker เช็คทุก 30 นาที (cron) → ยอดวันนี้ของแคมเปญที่เปิดอยู่ในบัญชีของเพจ → ถึงเวลาขั้นไหนและเข้าเงื่อนไข → เพิ่ม/ลด/ปิด
    โหมด "ทดลอง" = บันทึกว่าจะทำอะไร แต่ไม่เปลี่ยนจริง · "ทำจริง" = ปรับงบใน Facebook */
 (function () {
@@ -30,10 +30,10 @@
     var c = []; if (s.minBuy) c.push('ซื้อ < ' + s.minBuy); if (s.minRoas) c.push('ROAS < ' + s.minRoas); if (s.maxCpa) c.push('฿/ซื้อ > ' + s.maxCpa); if (s.stall) c.push('ซื้อไม่เพิ่มจากรอบก่อน');
     return pre + (c.length ? '(' + c.join(' หรือ ') + ')' : 'ทุกแคมเปญ') + ' → <b class="ab-dn">' + (s.kind === 'pause' ? 'ปิดแคมเปญ' : 'ลด ' + s.pct + '%') + '</b>';
   }
-  function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: false, newDays: 3, cheapDays: 7, cheapMsg: 0, newUpTo: 400, mode: 'test', on: true }; }
+  function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: false, newDays: 3, cheapDays: 7, cheapMsg: 0, newUpTo: 400, longBad: true, badRoas: 1.4, badSpend: 100, badDays: 3, longDays: 7, reopen: true, mode: 'test', on: true }; }
   function render() {
     var el = document.getElementById('abInner'); if (!el) return;
-    var h = '<div class="ab-wrap"><div class="ab-head"><div><h1>ยิงอัตโนมัติรายวัน</h1><div class="ab-sub">ตั้งกติกาต่อเพจ · ระบบเช็คยอด<b>วันนี้</b>ของแคมเปญที่เปิดอยู่ทุก 30 นาที แล้วเพิ่ม/ลด/ปิดตามเวลาที่ตั้ง (ทำงานเองแม้ไม่ได้เปิดแดชบอร์ด) · กติกาใหม่เริ่มเป็นโหมด <b>ทดลอง</b> (บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง)</div></div>';
+    var h = '<div class="ab-wrap"><div class="ab-head"><div><h1>วิเคราะห์อัตโนมัติ</h1><div class="ab-sub">ตั้งกติกาต่อเพจ · ระบบเช็คยอด<b>วันนี้</b>ของแคมเปญที่เปิดอยู่ทุก 30 นาที แล้วเพิ่ม/ลด/ปิดตามเวลาที่ตั้ง (ทำงานเองแม้ไม่ได้เปิดแดชบอร์ด) · กติกาใหม่เริ่มเป็นโหมด <b>ทดลอง</b> (บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง)</div></div>';
     if (S.d && S.d.admin) h += '<button class="ab-sw ' + (S.d.on ? 'on' : 'off') + '" onclick="autoBidV2.master()">' + (S.d.on ? '● ระบบเปิดอยู่ — กดหยุดทั้งหมด' : '■ หยุดทั้งหมดอยู่ — กดเปิด') + '</button>';
     h += '</div>';
     if (S.err) h += '<div class="ab-note bad">' + esc(S.err) + '</div>';
@@ -46,7 +46,7 @@
       h += '<div class="ab-card"><div class="ab-rh"><div><b>' + esc(r.page) + '</b> <span class="ab-sub">' + esc(r.prod || '') + ' · ' + (r.acts || []).length + ' บัญชี · ตั้งโดย ' + esc(r.by || '-') + '</span></div><div class="ab-tags">' +
         '<span class="ab-pill ' + (r.on ? (r.mode === 'live' ? 'live' : 'test') : 'off') + '">' + (r.on ? (r.mode === 'live' ? 'ทำจริง' : 'ทดลอง') : 'ปิดอยู่') + '</span></div></div>' +
         '<div class="ab-st">' + r.stages.map(function (s) { return '<div><span class="ab-t">' + esc(s.at) + '</span> ' + stageTxt(s) + '</div>'; }).join('') + '</div>' +
-        '<div class="ab-sub">เริ่มทำงาน ' + esc(r.from || '00:00') + ' น. · เพิ่มรวมไม่เกิน ' + r.maxUpPct + '% ต่อวัน · ลดไม่ได้ (ใช้ไปเกือบหมด) → ' + (r.pauseIfStuck ? 'ปิดแคมเปญ' : 'ข้าม') + (nCamp ? ' · วันนี้ทำไปแล้ว ' + nAct + ' ครั้ง ใน ' + nCamp + ' แคมเปญ' : '') + '</div>' +
+        '<div class="ab-sub">เริ่มทำงาน ' + esc(r.from || '00:00') + ' น. · เพิ่มรวมไม่เกิน ' + r.maxUpPct + '% ต่อวัน · ลดไม่ได้ (ใช้ไปเกือบหมด) → ' + (r.pauseIfStuck ? 'ปิดพัก' : 'ข้าม') + (r.longBad !== false ? ' · แย่ ' + (r.badDays || 3) + ' วัน + ' + (r.longDays || 7) + ' วันแย่ (ROAS < ' + (r.badRoas == null ? 1.4 : r.badRoas) + ') → ปิดถาวร' : '') + ' · ตัวใหม่ < ' + (r.newDays == null ? 3 : r.newDays) + ' วันไม่แตะ' + (nCamp ? ' · วันนี้ทำไปแล้ว ' + nAct + ' ครั้ง ใน ' + nCamp + ' แคมเปญ' : '') + '</div>' +
         '<div class="ab-act"><button onclick="autoBidV2.test(' + i + ',this)">ทดสอบตอนนี้ (ไม่เปลี่ยนจริง)</button><button onclick="autoBidV2.edit(' + i + ')">แก้ไข</button><button onclick="autoBidV2.flip(' + i + ',\'on\')">' + (r.on ? 'ปิดกติกา' : 'เปิดกติกา') + '</button><button onclick="autoBidV2.flip(' + i + ',\'mode\')">' + (r.mode === 'live' ? 'เปลี่ยนเป็นทดลอง' : 'เปลี่ยนเป็นทำจริง') + '</button><button class="del" onclick="autoBidV2.del(' + i + ')">ลบ</button></div>';
       if (S.test && S.test.i === i) h += testBox(S.test);
       h += '</div>';
@@ -59,7 +59,7 @@
     if (t.busy) return '<div class="ab-test">กำลังทดสอบกับยอดวันนี้…</div>';
     if (t.err) return '<div class="ab-test bad">' + esc(t.err) + '</div>';
     var L = t.log || [];
-    return '<div class="ab-test"><b>ถ้าระบบทำตอนนี้ (' + esc(t.now) + '):</b> ' + (L.length ? L.length + ' รายการ' : 'ยังไม่มีแคมเปญเข้าเงื่อนไข') + L.map(function (x) { return '<div class="ab-tl">' + (x.err ? '<b style="color:#B91C1C">' + esc(x.act) + ': ' + esc(x.err) + '</b>' : '<span class="ab-t">' + esc(x.kind === 'up' ? 'เพิ่ม' : x.kind === 'pause' ? 'ปิด' : x.kind === 'skip' ? 'ไม่แตะ' : x.kind === 'newup' ? 'ตัวใหม่ เพิ่ม' : 'ลด') + '</span> ' + esc(x.cn) + ' <span class="ab-sub">(' + esc(x.act) + ' · ใช้ ฿' + x.spend + (x.pur != null ? ' · ซื้อ ' + x.pur : '') + (x.newPur != null ? ' (เพิ่มจากรอบก่อน ' + x.newPur + ')' : '') + (x.roas != null ? ' · ROAS ' + x.roas : '') + ')</span><div class="ab-sub">→ ' + esc(x.res) + '</div>') + '</div>'; }).join('') + '<div class="ab-sub" style="margin-top:4px">ทดสอบใช้เวลาตอนนี้เทียบทุกขั้นที่ถึงเวลาแล้ว · ไม่บันทึกและไม่เปลี่ยนงบจริง</div></div>';
+    return '<div class="ab-test"><b>ถ้าระบบทำตอนนี้ (' + esc(t.now) + '):</b> ' + (L.length ? L.length + ' รายการ' : 'ยังไม่มีแคมเปญเข้าเงื่อนไข') + L.map(function (x) { return '<div class="ab-tl">' + (x.err ? '<b style="color:#B91C1C">' + esc(x.act) + ': ' + esc(x.err) + '</b>' : '<span class="ab-t">' + esc(x.kind === 'up' ? 'เพิ่ม' : x.kind === 'pause' ? 'ปิด' : x.kind === 'skip' ? 'ไม่แตะ' : x.kind === 'newup' ? 'ตัวใหม่ เพิ่ม' : x.kind === 'perm' ? 'ปิดถาวร' : x.kind === 'keep' ? 'คงไว้' : x.kind === 'reopen' ? 'เปิดคืน' : 'ลด') + '</span> ' + esc(x.cn) + ' <span class="ab-sub">(' + esc(x.act) + ' · ใช้ ฿' + x.spend + (x.pur != null ? ' · ซื้อ ' + x.pur : '') + (x.newPur != null ? ' (เพิ่มจากรอบก่อน ' + x.newPur + ')' : '') + (x.kind === 'perm' || x.kind === 'keep' || x.kind === 'reopen' ? ' · ยอด 7 วัน' : '') + (x.roas != null ? ' · ROAS ' + x.roas : '') + ')</span><div class="ab-sub">→ ' + esc(x.res) + '</div>') + '</div>'; }).join('') + '<div class="ab-sub" style="margin-top:4px">ทดสอบใช้เวลาตอนนี้เทียบทุกขั้นที่ถึงเวลาแล้ว · ไม่บันทึกและไม่เปลี่ยนงบจริง</div></div>';
   }
   function editor() {
     var r = S.ed, prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); });
@@ -91,7 +91,14 @@
       '<label>ถ้าค่าทักถูก ปล่อยได้ถึง (วัน)<input type="number" min="0" max="14" value="' + (r.cheapDays == null ? 7 : r.cheapDays) + '" onchange="autoBidV2.f(\'cheapDays\',+this.value)"></label>' +
       '<label>ค่าทักถือว่าถูกเมื่อ ≤ ฿ (0 = ไม่ใช้)<input type="number" min="0" step="5" value="' + (r.cheapMsg || 0) + '" onchange="autoBidV2.f(\'cheapMsg\',+this.value)"></label>' +
       '<label>มีซื้อทั้งวันที่ 1 และ 2 → เพิ่มงบรายวันเป็น ฿ (0 = ไม่ใช้)<input type="number" min="0" step="100" value="' + (r.newUpTo == null ? 400 : r.newUpTo) + '" onchange="autoBidV2.f(\'newUpTo\',+this.value)"></label>' +
-      '<label class="full ab-chk"><input type="checkbox"' + (r.pauseIfStuck ? ' checked' : '') + ' onchange="autoBidV2.f(\'pauseIfStuck\',this.checked)"> ถ้าลดงบไม่ได้เพราะใช้ไปเกือบหมดแล้ว (งบตลอดชีพลดต่ำกว่ายอดที่ใช้ไม่ได้) → <b>ปิดแคมเปญแทน</b></label>' +
+      '<div class="full ab-lbl" style="margin-top:6px">เช็คย้อนหลังทุกเช้า (ตอนเริ่มทำงาน)</div>' +
+      '<label class="full ab-chk"><input type="checkbox"' + (r.longBad !== false ? ' checked' : '') + ' onchange="autoBidV2.f(\'longBad\',this.checked)"> แย่ติดกัน <b>' + (r.badDays || 3) + ' วัน</b> → ดูภาพรวม <b>' + (r.longDays || 7) + ' วัน</b>: ถ้ายังดี = <b>คงไว้</b> · ถ้าแย่ = <b>ปิดถาวร</b></label>' +
+      '<label>วันที่ถือว่าแย่ = ROAS ต่ำกว่า<input type="number" min="0" step="0.1" value="' + (r.badRoas == null ? 1.4 : r.badRoas) + '" onchange="autoBidV2.f(\'badRoas\',+this.value)"></label>' +
+      '<label>และใช้เงินวันนั้นอย่างน้อย ฿<input type="number" min="0" step="50" value="' + (r.badSpend == null ? 100 : r.badSpend) + '" onchange="autoBidV2.f(\'badSpend\',+this.value)"></label>' +
+      '<label>แย่ติดกันกี่วัน<input type="number" min="1" max="7" value="' + (r.badDays || 3) + '" onchange="autoBidV2.f(\'badDays\',+this.value)"></label>' +
+      '<label>ดูภาพรวมย้อนหลังกี่วัน<input type="number" min="3" max="30" value="' + (r.longDays || 7) + '" onchange="autoBidV2.f(\'longDays\',+this.value)"></label>' +
+      '<label class="full ab-chk"><input type="checkbox"' + (r.reopen !== false ? ' checked' : '') + ' onchange="autoBidV2.f(\'reopen\',this.checked)"> ตัวที่ระบบ<b>ปิดพัก</b>วันนี้ → <b>เปิดคืนเช้าพรุ่งนี้</b> (ยกเว้นเข้าเกณฑ์ปิดถาวร)</label>' +
+      '<label class="full ab-chk"><input type="checkbox"' + (r.pauseIfStuck ? ' checked' : '') + ' onchange="autoBidV2.f(\'pauseIfStuck\',this.checked)"> ถ้าลดงบไม่ได้เพราะใช้ไปเกือบหมดแล้ว (งบตลอดชีพลดต่ำกว่ายอดที่ใช้ไม่ได้) → <b>ปิดพักแทน</b></label>' +
       '<label>โหมด<select onchange="autoBidV2.f(\'mode\',this.value)"><option value="test"' + (r.mode !== 'live' ? ' selected' : '') + '>ทดลอง — บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง</option><option value="live"' + (r.mode === 'live' ? ' selected' : '') + '>ทำจริง — ปรับงบใน Facebook</option></select></label>' +
       '<label class="ab-chk" style="align-self:end"><input type="checkbox"' + (r.on ? ' checked' : '') + ' onchange="autoBidV2.f(\'on\',this.checked)"> เปิดใช้กติกานี้</label></div>';
     h += '<div class="ab-foot"><button class="ab-btn ghost" onclick="autoBidV2.cancel()">ยกเลิก</button><button class="ab-btn"' + (S.busy ? ' disabled' : '') + ' onclick="autoBidV2.save()">' + (S.busy ? 'กำลังบันทึก…' : 'บันทึกกติกา') + '</button></div></div>';
@@ -120,7 +127,7 @@
       post('save', { rule: r }).then(function (j) { if (j.error) alert(j.error); load(); });
     },
     test: function (i, btn) { var r = S.d.rules[i]; S.test = { i: i, busy: true }; render(); post('run', { id: r.id, dry: true }).then(function (j) { S.test = { i: i, log: j.log || [], now: (j.now || {}).hm || '', err: j.error }; render(); }).catch(function () { S.test = { i: i, err: 'ทดสอบไม่สำเร็จ' }; render(); }); },
-    master: function () { var on = !S.d.on; if (!on && !confirm('หยุดระบบยิงอัตโนมัติทุกเพจ?')) return; post('on', { on: on }).then(function () { load(); }); },
+    master: function () { var on = !S.d.on; if (!on && !confirm('หยุดระบบวิเคราะห์อัตโนมัติทุกเพจ?')) return; post('on', { on: on }).then(function () { load(); }); },
     open: open
   };
   function open(el) {
@@ -136,7 +143,7 @@
     if (!anchor || !wrap) { if ((install.n = (install.n || 0) + 1) < 40) setTimeout(install, 500); return; }
     if (document.getElementById('sb-autobid')) return;
     var item = document.createElement('div'); item.className = 'sb-item'; item.id = 'sb-autobid';
-    item.innerHTML = '<span class="sb-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg></span><span>ยิงอัตโนมัติ</span>';
+    item.innerHTML = '<span class="sb-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg></span><span>วิเคราะห์อัตโนมัติ</span>';
     item.onclick = function () { open(item); };
     place(item); var n = 0, iv = setInterval(function () { place(item); if (++n > 30) clearInterval(iv); }, 1000);
     var view = document.createElement('div'); view.id = 'abView'; view.style.display = 'none'; view.innerHTML = '<div id="abInner"></div>'; wrap.appendChild(view);
