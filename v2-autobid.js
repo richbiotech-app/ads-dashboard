@@ -30,7 +30,7 @@
     var c = []; if (s.minBuy) c.push('ซื้อ < ' + s.minBuy); if (s.minRoas) c.push('ROAS < ' + s.minRoas); if (s.maxCpa) c.push('฿/ซื้อ > ' + s.maxCpa); if (s.stall) c.push('ซื้อไม่เพิ่มจากรอบก่อน');
     return pre + (c.length ? '(' + c.join(' หรือ ') + ')' : 'ทุกแคมเปญ') + ' → <b class="ab-dn">' + (s.kind === 'pause' ? 'ปิดแคมเปญ' : 'ลด ' + s.pct + '%') + '</b>';
   }
-  function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: true, newDays: 3, cheapDays: 7, cheapMsg: 0, newUpTo: 400, mode: 'test', on: true }; }
+  function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: false, newDays: 3, cheapDays: 7, cheapMsg: 0, newUpTo: 400, mode: 'test', on: true }; }
   function render() {
     var el = document.getElementById('abInner'); if (!el) return;
     var h = '<div class="ab-wrap"><div class="ab-head"><div><h1>ยิงอัตโนมัติรายวัน</h1><div class="ab-sub">ตั้งกติกาต่อเพจ · ระบบเช็คยอด<b>วันนี้</b>ของแคมเปญที่เปิดอยู่ทุก 30 นาที แล้วเพิ่ม/ลด/ปิดตามเวลาที่ตั้ง (ทำงานเองแม้ไม่ได้เปิดแดชบอร์ด) · กติกาใหม่เริ่มเป็นโหมด <b>ทดลอง</b> (บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง)</div></div>';
