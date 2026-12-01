@@ -52,7 +52,7 @@
   }
   function modeKeys() { return S.mode === 'both' ? ['conv', 'buy'] : [S.mode]; }
   function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); }
-  function plan() { var out = [], no = 0, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' สร้าง ' + beDate(S.when === 'tomorrow' ? 1 : 0) + ' (ระบบ)'; modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(0' + no + '.) ' + swapGoal(b, k) + tail).trim(), goal: GOAL[k] }); } }); return out; }
+  function plan() { var out = [], no = 0, b = (S.base || '').trim() || 'โฆษณาใหม่', tail = ' (ระบบ)'; modeKeys().forEach(function (k) { for (var i = 1; i <= S.n; i++) { no++; out.push({ name: ('(0' + no + '.) ' + swapGoal(b, k) + tail).trim(), goal: GOAL[k] }); } }); return out; }
   function parsePost(v, pageId) {
     v = String(v || '').trim(); if (!v) return null;
     if (/^\d+_\d+$/.test(v)) return v;
@@ -229,7 +229,7 @@
     var tOpts = [['', 'ตั้งเอง (ไทยทั้งประเทศ)']]; (S.tpls || []).forEach(function (c) { tOpts.push([c.id, 'ก๊อปจาก: ' + c.name.slice(0, 70)]); });
     h += '<label>กลุ่มเป้าหมาย' + (S.tpls === null && S.act ? '<select disabled><option>กำลังโหลดแคมเปญในบัญชี…</option></select>' : sel('tpl', tOpts, S.tpl, dis)) + '</label>';
     if (!S.tpl) h += '<label>อายุ<span class="ac-row"><input type="number" min="18" max="65"' + (dis ? ' disabled' : '') + ' value="' + S.ageMin + '" oninput="adCreateV2.set(\'ageMin\',this.value,1)"> – <input type="number" min="18" max="65"' + (dis ? ' disabled' : '') + ' value="' + S.ageMax + '" oninput="adCreateV2.set(\'ageMax\',this.value,1)"></span></label><label>เพศ' + sel('gender', [['', 'ทุกเพศ'], ['1', 'ชาย'], ['2', 'หญิง']], S.gender, dis) + '</label>';
-    h += '<label class="full">ชื่อแคมเปญ (ระบบเติมเลขนำหน้า + แบบ + วันที่ให้)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.base) + '" placeholder="เช่น ผู้เชี่ยวชาญ (ดล) wild horse X Noedit" oninput="adCreateV2.set(\'base\',this.value,1)"></label>';
+    h += '<label class="full">ชื่อแคมเปญ (ระบบเติมเลขนำหน้า + แบบ + (ระบบ) ให้)<input' + (dis ? ' disabled' : '') + ' value="' + esc(S.base) + '" placeholder="เช่น ผู้เชี่ยวชาญ (ดล) wild horse X Noedit" oninput="adCreateV2.set(\'base\',this.value,1)"></label>';
     h += '</div><div class="ac-prev"><div class="ac-hint">จะสร้าง ' + pl.length + ' แคมเปญ · งบรวม ฿' + fmt(pl.length * S.budget) + ' · ' + (S.status === 'ACTIVE' ? '<b style="color:#B91C1C">เริ่มใช้เงินทันที</b>' : 'ปิดไว้ก่อน') + '</div>' + pl.map(function (p) { return '<div>• ' + esc(p.name) + '</div>'; }).join('') + '</div>';
     if (S.log.length) h += '<div class="ac-log">' + S.log.map(function (l) { return '<div class="' + l.c + '">' + esc(l.t) + '</div>'; }).join('') + '</div>';
     h += '<div class="ac-foot">' + (S.done ? '<a class="ac-btn ghost" target="_blank" rel="noopener" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + esc(String(S.act).replace('act_', '')) + '">เปิด Ads Manager</a><button class="ac-btn" onclick="adCreateV2.reset()">สร้างอีกชุด</button>' : '<button class="ac-btn"' + (S.busy ? ' disabled' : '') + ' onclick="adCreateV2.run()">' + (S.busy ? 'กำลังสร้าง…' : 'สร้าง ' + pl.length + ' แคมเปญ') + '</button>') + '</div></div>';
