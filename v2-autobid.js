@@ -33,13 +33,13 @@
   function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: false, newDays: 3, cheapDays: 7, cheapMsg: 0, newUpTo: 400, longBad: true, badRoas: 1.4, badSpend: 100, badDays: 3, longDays: 7, reopen: true, mode: 'test', on: true }; }
   function render() {
     var el = document.getElementById('abInner'); if (!el) return;
-    var h = '<div class="ab-wrap"><div class="ab-head"><div><h1>วิเคราะห์อัตโนมัติ</h1><div class="ab-sub">ตั้งกติกาต่อเพจ · ระบบเช็คยอด<b>วันนี้</b>ของแคมเปญที่เปิดอยู่ทุก 30 นาที แล้วเพิ่ม/ลด/ปิดตามเวลาที่ตั้ง (ทำงานเองแม้ไม่ได้เปิดแดชบอร์ด) · กติกาใหม่เริ่มเป็นโหมด <b>ทดลอง</b> (บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง)</div></div>';
+    var h = '<div class="ab-wrap"><div class="ab-head"><div><h1>วิเคราะห์อัตโนมัติ</h1><div class="ab-sub">ตั้งกติกาต่อเพจ · ระบบเช็คยอด<b>วันนี้</b>ของแคมเปญที่เปิดอยู่ทุก 30 นาที แล้วเพิ่ม/ลด/ปิดตามเวลาที่ตั้ง (ทำงานเองแม้ไม่ได้เปิดแดชบอร์ด) · มีการปรับเมื่อไรส่งสรุปเข้า LINE ส่วนตัว · กติกาใหม่เริ่มเป็นโหมด <b>ทดลอง</b> (บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง)</div></div>';
     if (S.d && S.d.admin) h += '<button class="ab-sw ' + (S.d.on ? 'on' : 'off') + '" onclick="autoBidV2.master()">' + (S.d.on ? '● ระบบเปิดอยู่ — กดหยุดทั้งหมด' : '■ หยุดทั้งหมดอยู่ — กดเปิด') + '</button>';
     h += '</div>';
     if (S.err) h += '<div class="ab-note bad">' + esc(S.err) + '</div>';
     if (!S.d) { el.innerHTML = h + '<div class="ab-card">กำลังโหลด…</div></div>'; return; }
     if (S.ed) { el.innerHTML = h + editor() + '</div>'; return; }
-    h += '<div class="ab-bar"><button class="ab-btn" onclick="autoBidV2.add()">+ ตั้งกติกาเพจใหม่</button><span class="ab-sub">ตอนนี้ ' + esc(S.d.now.hm) + ' น. · เช็คทุก :00 และ :30</span></div>';
+    h += '<div class="ab-bar"><button class="ab-btn" onclick="autoBidV2.add()">+ ตั้งกติกาเพจใหม่</button><span class="ab-sub">ตอนนี้ ' + esc(S.d.now.hm) + ' น. · เช็คทุก :00 และ :30</span>' + (S.d.admin ? '<span style="margin-left:auto;display:flex;gap:6px;align-items:center"><button class="ab-sw ' + (S.d.line ? 'on' : 'off') + '" style="padding:6px 12px;font-size:13px" onclick="autoBidV2.line()">' + (S.d.line ? '💬 ส่งผลเข้า LINE ส่วนตัว: เปิด' : '💬 ส่งผลเข้า LINE ส่วนตัว: ปิด') + '</button><button class="ab-btn ghost" style="padding:6px 12px;font-size:13px" onclick="autoBidV2.lineTest(this)">ส่งทดสอบ</button></span>' : '') + '</div>';
     if (!S.d.rules.length) h += '<div class="ab-card ab-empty">ยังไม่มีกติกา — กด <b>+ ตั้งกติกาเพจใหม่</b></div>';
     S.d.rules.forEach(function (r, i) {
       var st = (S.d.state || {})[r.id] || {}, nCamp = Object.keys(st).length, nAct = 0; Object.keys(st).forEach(function (k) { nAct += (st[k].done || []).length; });
@@ -127,6 +127,8 @@
       post('save', { rule: r }).then(function (j) { if (j.error) alert(j.error); load(); });
     },
     test: function (i, btn) { var r = S.d.rules[i]; S.test = { i: i, busy: true }; render(); post('run', { id: r.id, dry: true }).then(function (j) { S.test = { i: i, log: j.log || [], now: (j.now || {}).hm || '', err: j.error }; render(); }).catch(function () { S.test = { i: i, err: 'ทดสอบไม่สำเร็จ' }; render(); }); },
+    line: function () { post('line', { on: !S.d.line }).then(function (j) { if (j.error) alert(j.error); load(); }); },
+    lineTest: function (b) { b.disabled = true; b.textContent = 'กำลังส่ง…'; post('line', { test: 1 }).then(function (j) { b.textContent = j.error ? 'ส่งไม่สำเร็จ' : 'ส่งแล้ว ✓'; }); },
     master: function () { var on = !S.d.on; if (!on && !confirm('หยุดระบบวิเคราะห์อัตโนมัติทุกเพจ?')) return; post('on', { on: on }).then(function () { load(); }); },
     open: open
   };
