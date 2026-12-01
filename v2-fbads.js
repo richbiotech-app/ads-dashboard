@@ -39,7 +39,7 @@
   function cpaPill(a) { if (!a.buy || !a.rev) return '<span class="v2-dim">–</span>'; return pill(baht(a.cpa), a.cpa <= 200 ? 'good' : a.cpa <= 300 ? 'warn' : 'bad'); }
 
   function kpis(a, extra) {
-    var items = [['ค่าแอด', baht(a.spend), ''], ['ยอดขาย (FB)', baht(a.rev), ''], ['ROAS', a.spend ? a.roas.toFixed(2) : '–', 'v2-t-' + tone(a.roas, a.spend)], ['%ADS', a.rev ? (a.spend / a.rev * 100).toFixed(1) + '%' : '–', a.rev ? 'ค่าแอด ÷ ยอดขาย FB' : ''], ['คนทัก', int(a.chat), a.chat ? 'ต้นทุน ' + baht(a.cpc) + '/ทัก' : ''], ['ซื้อ', int(a.buy), a.chat ? 'ปิด ' + a.close.toFixed(1) + '% ของทัก' : ''], ['ต้นทุน/ซื้อ', a.buy && a.rev ? baht(a.cpa) : '–', a.buy && a.rev && a.cpa <= 200 ? 'ต่ำกว่า ฿200 → เพิ่มงบได้' : '']].concat(extra || []);
+    var items = [['ค่าแอด', baht(a.spend), ''], ['ยอดขาย (FB)', baht(a.rev), ''], ['ROAS', a.spend ? a.roas.toFixed(2) : '–', 'v2-t-' + tone(a.roas, a.spend)], ['%ADS', a.rev ? (a.spend / a.rev * 100).toFixed(1) + '%' : '–', a.rev ? 'ค่าแอด ÷ ยอดขาย FB' : ''], ['คนทัก', int(a.chat), a.chat ? 'ต้นทุน ' + baht(a.cpc) + '/ทัก' : ''], ['ซื้อ', int(a.buy), a.chat ? 'ปิด ' + a.close.toFixed(1) + '% ของทัก' : ''], ['ต้นทุน/ซื้อ', a.buy && a.rev ? baht(a.cpa) : '–', a.buy && a.rev && a.cpa <= 200 ? (a.buy >= 2 && a.rev / a.buy < 160 ? '⚠️ บิลเฉลี่ยต่ำผิดปกติ — ซื้ออาจไม่จริง' : 'ต่ำกว่า ฿200 → เพิ่มงบได้') : '']].concat(extra || []);
     return '<div class="v2-kpis">' + items.map(function (k) { var cls = k[2] && k[2].indexOf('v2-t-') === 0 ? k[2] : ''; var note = cls ? '' : k[2]; return '<div class="v2-card v2-kpi"><div class="v2-lbl">' + k[0] + '</div><div class="v2-val ' + cls + '">' + k[1] + '</div><div class="v2-note">' + esc(note) + '</div></div>'; }).join('') + '</div>';
   }
   function crumbs() {
@@ -197,11 +197,17 @@
     if (D.period === 'yesterday') { var y = dayShift(1); return rowsIn(rows, y, y); }
     var n = parseInt(D.period, 10) || 7; return rows.filter(function (r) { return r.date < t && r.date >= dayShift(n); });
   }
+  /* ราคาโปรถูกสุดต่อสินค้า (จากหน้า ราคาและโปรโมชั่น) → ถ้ายอดขายเฉลี่ยต่อการซื้อต่ำกว่านี้มาก = จำนวนซื้ออาจไม่จริง */
+  var MIN_PRICE = { 'เจ้าขุน': 350, 'Heavenplus+': 199, 'Olymplus': 199, 'JUDO': 538, 'THE LORD': 199, 'Dragon Blood': 290, 'ขุนแผน': 199, 'OlymplusMax': 249, 'LIV CARE': 350, 'BLING&SYN': 249, 'Sopink': 199, 'Wolf': 199 };
+  function prodOfAcc(acc) { var mv = window._fbAcctMoveMap || {}, r = ''; (window.FB_HIERARCHY || []).forEach(function (p) { (p.pages || []).forEach(function (pg) { (pg.accounts || []).forEach(function (ac) { if (!r && (ac.adAccounts || []).indexOf(acc) >= 0) { var m = mv[ac.displayName]; r = (m && m.product) || p.product; } }); }); }); return r; }
+  function fakeBuy(a, acc) { var pr = prodOfAcc(acc), mp = MIN_PRICE[pr]; if (!mp || !(a.buy >= 2)) return null; var bill = a.rev / a.buy; if (bill >= mp * 0.8) return null; return { pr: pr, mp: mp, bill: bill }; }
   function aiAdvice(rows, info, note) {
     var t = today(), y = dayShift(1);
     var a1 = agg(rowsIn(rows, y, y)), a3 = agg(rows.filter(function (r) { return r.date < t && r.date >= dayShift(3); })), a7 = agg(rows.filter(function (r) { return r.date < t && r.date >= dayShift(7); })), aT = agg(rowsIn(rows, t, t));
     var out = [];
-    var cpaOk = a3.buy >= 2 && a3.rev > 0 && a3.cpa <= 200;
+    var fk = fakeBuy(a3, S.acc) || fakeBuy(a7, S.acc);
+    if (fk) out.push(['warn', '⚠️ จำนวนซื้ออาจไม่จริง — ยอดขายเฉลี่ย ' + baht(fk.bill) + '/การซื้อ ต่ำกว่าราคาโปรถูกสุดของ ' + fk.pr + ' (' + baht(fk.mp) + ')', 'อย่าตัดสินจากต้นทุน/ซื้อ · ดู ROAS แทน (3 วัน ' + a3.roas.toFixed(2) + ' · 7 วัน ' + a7.roas.toFixed(2) + ') · เช็คยอดจริงกับหลังบ้าน']);
+    var cpaOk = !fk && a3.buy >= 2 && a3.rev > 0 && a3.cpa <= 200;
     var allHigh = a1.spend && a3.spend && a7.spend && a1.roas >= 2.5 && a3.roas >= 2.5 && a7.roas >= 2.5;
     if (allHigh) out.push(['good', 'ROAS ≥ 2.5 ทุกช่วง → เพิ่มเยอะได้ +500 ถึง +1,000', 'เมื่อวาน ' + a1.roas.toFixed(2) + ' · 3 วัน ' + a3.roas.toFixed(2) + ' · 7 วัน ' + a7.roas.toFixed(2)]);
     else if (cpaOk) out.push(['good', 'ต้นทุน/ซื้อ ' + baht(a3.cpa) + ' (3 วัน) ไม่เกิน ฿200 → เพิ่มงบได้เลย', (a3.cpa <= 120 ? 'ถูกมาก แนะนำ +300 ถึง +500' : 'แนะนำ +100 ถึง +300') + ' · ซื้อ ' + int(a3.buy) + ' ครั้งใน 3 วัน']);
@@ -238,7 +244,7 @@
     var budgetTxt = lb ? 'งบตลอดชีพ' : db ? 'งบรายวัน' : 'งบอยู่ระดับชุดโฆษณา (ABO)';
     var stop = info.stop_time ? ' · สิ้นสุด ' + String(info.stop_time).slice(0, 10) : '';
     var per = [['today', 'วันนี้'], ['yesterday', 'เมื่อวาน'], ['3d', '3 วัน'], ['7d', '7 วัน'], ['30d', '30 วัน']].map(function (p) { return '<button class="' + (D.period === p[0] ? 'on' : '') + '" onclick="event.stopPropagation();fbV2.dperiod(\'' + p[0] + '\')">' + p[1] + '</button>'; }).join('');
-    var k = [['ค่าแอด', a.spend ? baht(a.spend) : '฿0', ''], ['ยอดขาย (FB)', baht(a.rev), a.buy ? 'บิลละ ' + baht(a.rev / a.buy) : ''], ['%ADS', a.rev ? (a.spend / a.rev * 100).toFixed(1) + '%' : '–', a.rev ? 'ค่าแอด ÷ ยอดขาย' : ''], ['คนทัก', int(a.chat), a.chat ? baht(a.cpc) + '/ทัก' : ''], ['ซื้อ', int(a.buy), a.chat ? 'ปิด ' + a.close.toFixed(0) + '%' : ''], ['ต้นทุน/ซื้อ', a.buy && a.rev ? baht(a.cpa) : '–', a.buy && a.rev && a.cpa <= 200 ? 'ไม่เกิน ฿200' : ''], ['ROAS', a.spend ? a.roas.toFixed(2) : '–', ''], ['CTR', a.imp ? a.ctr.toFixed(2) + '%' : '–', '']];
+    var k = [['ค่าแอด', a.spend ? baht(a.spend) : '฿0', ''], ['ยอดขาย (FB)', baht(a.rev), a.buy ? 'บิลละ ' + baht(a.rev / a.buy) + (fakeBuy(a, S.acc) ? ' ⚠️ ต่ำกว่าราคาโปรถูกสุด' : '') : ''], ['%ADS', a.rev ? (a.spend / a.rev * 100).toFixed(1) + '%' : '–', a.rev ? 'ค่าแอด ÷ ยอดขาย' : ''], ['คนทัก', int(a.chat), a.chat ? baht(a.cpc) + '/ทัก' : ''], ['ซื้อ', int(a.buy), a.chat ? 'ปิด ' + a.close.toFixed(0) + '%' : ''], ['ต้นทุน/ซื้อ', a.buy && a.rev ? baht(a.cpa) : '–', a.buy && a.rev && a.cpa <= 200 ? 'ไม่เกิน ฿200' : ''], ['ROAS', a.spend ? a.roas.toFixed(2) : '–', ''], ['CTR', a.imp ? a.ctr.toFixed(2) + '%' : '–', '']];
     var o = parseFloat(note.old), n = parseFloat(note['new']), chg = '', ct = 'mute';
     if (note['new'] !== undefined && note['new'] !== '') { if (isNaN(n)) chg = 'ปิด'; else if (isNaN(o)) { chg = 'ใหม่'; ct = 'good'; } else if (n > o) { chg = '+' + (n - o); ct = 'good'; } else if (n < o) { chg = '−' + (o - n); ct = 'bad'; } else chg = 'คงเดิม'; }
     var h = '<div class="v2d-top"><div><div class="v2-dim">แคมเปญ · ' + esc(S.h ? S.h.displayName : acc) + '</div><h2>' + esc(D.name) + '</h2><div class="v2-dim">' + pill(on ? (live(info) ? 'ใช้งาน' : 'จบแล้ว') : (info.status === 'PAUSED' ? 'ปิดอยู่' : (info.status || '–')), on && live(info) ? 'good' : 'mute') + ' ' + esc(budgetTxt + stop) + '</div></div><button class="v2d-x" aria-label="ปิดแผง" onclick="event.stopPropagation();fbV2.dclose()">✕</button></div>';
