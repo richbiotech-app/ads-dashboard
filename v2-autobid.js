@@ -14,19 +14,23 @@
   function accObj(name) { var m = (window.FB_ACCOUNTS_META || []).filter(function (x) { return x.name === name; })[0]; var t = (window.FB_TOKENS || {})[name], key = (typeof t === 'string' && /^[A-Za-z0-9_]{2,40}$/.test(t)) ? t : name; return m ? { id: m.id, name: name, key: key } : null; }
   function spendY(name) { var y = new Date(); y.setDate(y.getDate() - 1); var ys = y.getFullYear() + '-' + ('0' + (y.getMonth() + 1)).slice(-2) + '-' + ('0' + y.getDate()).slice(-2), s = 0; ((window.fbDataMap || {})[name] || []).forEach(function (r) { if (r.date === ys) s += +r.spend || 0; }); return s; }
   var DEF_STAGES = [
-    { at: '12:00', kind: 'up', minBuy: 4, minRoas: 2.5, pct: 10 },
-    { at: '14:00', kind: 'down', spendMin: 300, minBuy: 1, minRoas: 0, pct: 20 },
-    { at: '15:00', kind: 'up', minBuy: 8, minRoas: 2.5, pct: 10 },
-    { at: '17:00', kind: 'down', spendMin: 600, minBuy: 0, minRoas: 1.2, pct: 20 },
-    { at: '18:00', kind: 'up', minBuy: 12, minRoas: 2.5, pct: 10 }
+    { at: '11:00', kind: 'up', minBuy: 1, minRoas: 2, newBuy: 1, spendPct: 30, pct: 10 },
+    { at: '11:00', kind: 'down', minBuy: 0, minRoas: 1.4, spendPct: 30, pct: 10 },
+    { at: '14:00', kind: 'up', minBuy: 1, minRoas: 2, newBuy: 1, spendPct: 45, pct: 10 },
+    { at: '14:00', kind: 'down', minBuy: 0, minRoas: 1.4, spendPct: 45, stall: true, pct: 10 },
+    { at: '17:00', kind: 'up', minBuy: 1, minRoas: 2, newBuy: 1, spendPct: 60, pct: 10 },
+    { at: '17:00', kind: 'down', minBuy: 0, minRoas: 1.4, spendPct: 60, stall: true, pct: 10 },
+    { at: '20:00', kind: 'up', minBuy: 1, minRoas: 2, newBuy: 1, spendPct: 75, pct: 10 },
+    { at: '20:00', kind: 'down', minBuy: 0, minRoas: 1.4, spendPct: 75, stall: true, pct: 10 }
   ];
   function load() { post('list').then(function (j) { if (j.error) { S.err = j.error === 'auth' ? 'กรุณาล็อกอินแดชบอร์ดใหม่' : j.error; } else { S.d = j; S.err = ''; } render(); }).catch(function () { S.err = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; render(); }); }
   function stageTxt(s) {
-    if (s.kind === 'up') return 'ซื้อ ≥ ' + s.minBuy + (s.minRoas ? ' และ ROAS ≥ ' + s.minRoas : '') + (s.maxCpa ? ' และ ฿/ซื้อ ≤ ' + s.maxCpa : '') + ' → <b class="ab-up">เพิ่ม ' + s.pct + '%</b>';
-    var c = []; if (s.minBuy) c.push('ซื้อ < ' + s.minBuy); if (s.minRoas) c.push('ROAS < ' + s.minRoas); if (s.maxCpa) c.push('฿/ซื้อ > ' + s.maxCpa);
-    return 'ใช้ไป ≥ ฿' + (s.spendMin || 0) + (c.length ? ' และ (' + c.join(' หรือ ') + ')' : '') + ' → <b class="ab-dn">' + (s.kind === 'pause' ? 'ปิดแคมเปญ' : 'ลด ' + s.pct + '%') + '</b>';
+    var pre = (s.spendPct ? 'ใช้ไป ≥ ' + s.spendPct + '% ของงบวันนี้ และ ' : '') + (s.spendMin ? 'ใช้ไป ≥ ฿' + s.spendMin + ' และ ' : '');
+    if (s.kind === 'up') return pre + 'ซื้อ ≥ ' + (s.minBuy || 0) + (s.newBuy ? ' และซื้อเพิ่มจากรอบก่อน ≥ ' + s.newBuy : '') + (s.minRoas ? ' และ ROAS ≥ ' + s.minRoas : '') + (s.maxCpa ? ' และ ฿/ซื้อ ≤ ' + s.maxCpa : '') + ' → <b class="ab-up">เพิ่ม ' + s.pct + '%</b>';
+    var c = []; if (s.minBuy) c.push('ซื้อ < ' + s.minBuy); if (s.minRoas) c.push('ROAS < ' + s.minRoas); if (s.maxCpa) c.push('฿/ซื้อ > ' + s.maxCpa); if (s.stall) c.push('ซื้อไม่เพิ่มจากรอบก่อน');
+    return pre + (c.length ? '(' + c.join(' หรือ ') + ')' : 'ทุกแคมเปญ') + ' → <b class="ab-dn">' + (s.kind === 'pause' ? 'ปิดแคมเปญ' : 'ลด ' + s.pct + '%') + '</b>';
   }
-  function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: false, mode: 'test', on: true }; }
+  function newRule() { var prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); }); var pr = prods[0] || ''; return { id: '', prod: pr, page: pagesOf(pr)[0] || '', acts: null, stages: JSON.parse(JSON.stringify(DEF_STAGES)), from: '09:00', maxUpPct: 30, pauseIfStuck: true, newDays: 3, cheapDays: 7, cheapMsg: 0, newUpTo: 400, mode: 'test', on: true }; }
   function render() {
     var el = document.getElementById('abInner'); if (!el) return;
     var h = '<div class="ab-wrap"><div class="ab-head"><div><h1>ยิงอัตโนมัติรายวัน</h1><div class="ab-sub">ตั้งกติกาต่อเพจ · ระบบเช็คยอด<b>วันนี้</b>ของแคมเปญที่เปิดอยู่ทุก 30 นาที แล้วเพิ่ม/ลด/ปิดตามเวลาที่ตั้ง (ทำงานเองแม้ไม่ได้เปิดแดชบอร์ด) · กติกาใหม่เริ่มเป็นโหมด <b>ทดลอง</b> (บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง)</div></div>';
@@ -55,7 +59,7 @@
     if (t.busy) return '<div class="ab-test">กำลังทดสอบกับยอดวันนี้…</div>';
     if (t.err) return '<div class="ab-test bad">' + esc(t.err) + '</div>';
     var L = t.log || [];
-    return '<div class="ab-test"><b>ถ้าระบบทำตอนนี้ (' + esc(t.now) + '):</b> ' + (L.length ? L.length + ' รายการ' : 'ยังไม่มีแคมเปญเข้าเงื่อนไข') + L.map(function (x) { return '<div class="ab-tl">' + (x.err ? '<b style="color:#B91C1C">' + esc(x.act) + ': ' + esc(x.err) + '</b>' : '<span class="ab-t">' + esc(x.kind === 'up' ? 'เพิ่ม' : x.kind === 'pause' ? 'ปิด' : 'ลด') + '</span> ' + esc(x.cn) + ' <span class="ab-sub">(' + esc(x.act) + ' · ใช้ ฿' + x.spend + ' · ซื้อ ' + x.pur + ' · ROAS ' + x.roas + ')</span><div class="ab-sub">→ ' + esc(x.res) + '</div>') + '</div>'; }).join('') + '<div class="ab-sub" style="margin-top:4px">ทดสอบใช้เวลาตอนนี้เทียบทุกขั้นที่ถึงเวลาแล้ว · ไม่บันทึกและไม่เปลี่ยนงบจริง</div></div>';
+    return '<div class="ab-test"><b>ถ้าระบบทำตอนนี้ (' + esc(t.now) + '):</b> ' + (L.length ? L.length + ' รายการ' : 'ยังไม่มีแคมเปญเข้าเงื่อนไข') + L.map(function (x) { return '<div class="ab-tl">' + (x.err ? '<b style="color:#B91C1C">' + esc(x.act) + ': ' + esc(x.err) + '</b>' : '<span class="ab-t">' + esc(x.kind === 'up' ? 'เพิ่ม' : x.kind === 'pause' ? 'ปิด' : x.kind === 'skip' ? 'ไม่แตะ' : x.kind === 'newup' ? 'ตัวใหม่ เพิ่ม' : 'ลด') + '</span> ' + esc(x.cn) + ' <span class="ab-sub">(' + esc(x.act) + ' · ใช้ ฿' + x.spend + (x.pur != null ? ' · ซื้อ ' + x.pur : '') + (x.newPur != null ? ' (เพิ่มจากรอบก่อน ' + x.newPur + ')' : '') + (x.roas != null ? ' · ROAS ' + x.roas : '') + ')</span><div class="ab-sub">→ ' + esc(x.res) + '</div>') + '</div>'; }).join('') + '<div class="ab-sub" style="margin-top:4px">ทดสอบใช้เวลาตอนนี้เทียบทุกขั้นที่ถึงเวลาแล้ว · ไม่บันทึกและไม่เปลี่ยนงบจริง</div></div>';
   }
   function editor() {
     var r = S.ed, prods = []; hier().forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); });
@@ -64,22 +68,29 @@
     h += '<label>สินค้า<select onchange="autoBidV2.f(\'prod\',this.value)">' + prods.map(function (p) { return '<option' + (p === r.prod ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>';
     h += '<label>เพจ<select onchange="autoBidV2.f(\'page\',this.value)">' + pages.map(function (p) { return '<option' + (p === r.page ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>';
     h += '<div class="full"><div class="ab-lbl">บัญชีโฆษณาของเพจนี้ (ติ๊กบัญชีที่ให้ระบบดูแล)</div><div class="ab-accs">' + (accs.length ? accs.map(function (a, i) { var on = sel.indexOf(a) >= 0, sp = spendY(a); return '<label class="ab-acc"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="autoBidV2.acc(' + i + ',this.checked)"> ' + esc(a) + (sp ? ' <span class="ab-sub">฿' + Math.round(sp).toLocaleString() + ' เมื่อวาน</span>' : '') + '</label>'; }).join('') : '<span class="ab-sub">ไม่พบบัญชีของเพจนี้ในแดชบอร์ด</span>') + '</div></div>';
-    h += '</div><div class="ab-lbl" style="margin-top:12px">ขั้นตามเวลา (ดูยอด<b>สะสมของวันนี้</b> · แต่ละขั้นทำได้ครั้งเดียวต่อแคมเปญต่อวัน)</div><div class="ab-tw"><table class="ab-tb ab-stt"><thead><tr><th>เวลา</th><th>ทำ</th><th>ใช้ไป ≥ ฿</th><th>ซื้อ</th><th>ROAS</th><th>฿/ซื้อ</th><th>%</th><th></th></tr></thead><tbody>';
+    h += '</div><div class="ab-lbl" style="margin-top:12px">ขั้นตามเวลา (ดูยอด<b>สะสมของวันนี้</b> · แต่ละขั้นทำได้ครั้งเดียวต่อแคมเปญต่อวัน)</div><div class="ab-tw"><table class="ab-tb ab-stt"><thead><tr><th>เวลา</th><th>ทำ</th><th>ใช้ไป ≥ % งบวันนี้</th><th>ใช้ไป ≥ ฿</th><th>ซื้อ</th><th>ซื้อเพิ่มจากรอบก่อน</th><th>ROAS</th><th>฿/ซื้อ</th><th>%</th><th></th></tr></thead><tbody>';
     r.stages.forEach(function (s, i) {
       var up = s.kind === 'up';
       h += '<tr><td><input type="time" value="' + esc(s.at) + '" onchange="autoBidV2.s(' + i + ',\'at\',this.value)"></td>' +
         '<td><select onchange="autoBidV2.s(' + i + ',\'kind\',this.value)"><option value="up"' + (up ? ' selected' : '') + '>เพิ่มงบ</option><option value="down"' + (s.kind === 'down' ? ' selected' : '') + '>ลดงบ</option><option value="pause"' + (s.kind === 'pause' ? ' selected' : '') + '>ปิดแคมเปญ</option></select></td>' +
-        '<td>' + (up ? '<span class="ab-sub">–</span>' : '<input type="number" min="0" step="50" value="' + (s.spendMin || 0) + '" onchange="autoBidV2.s(' + i + ',\'spendMin\',+this.value)">') + '</td>' +
+        '<td><input type="number" min="0" max="100" step="5" value="' + (s.spendPct || 0) + '" title="0 = ไม่ใช้" onchange="autoBidV2.s(' + i + ',\'spendPct\',+this.value)"></td>' +
+        '<td><input type="number" min="0" step="50" value="' + (s.spendMin || 0) + '" title="0 = ไม่ใช้" onchange="autoBidV2.s(' + i + ',\'spendMin\',+this.value)"></td>' +
         '<td><span class="ab-op">' + (up ? '≥' : '<') + '</span><input type="number" min="0" value="' + (s.minBuy || 0) + '" onchange="autoBidV2.s(' + i + ',\'minBuy\',+this.value)"></td>' +
+        '<td>' + (up ? '<span class="ab-op">≥</span><input type="number" min="0" value="' + (s.newBuy || 0) + '" title="0 = ไม่ใช้" onchange="autoBidV2.s(' + i + ',\'newBuy\',+this.value)">' : s.kind === 'down' ? '<label class="ab-chk" style="white-space:nowrap"><input type="checkbox"' + (s.stall ? ' checked' : '') + ' onchange="autoBidV2.s(' + i + ',\'stall\',this.checked)"> ไม่เพิ่ม → ลด</label>' : '<span class="ab-sub">–</span>') + '</td>' +
         '<td><span class="ab-op">' + (up ? '≥' : '<') + '</span><input type="number" min="0" step="0.1" value="' + (s.minRoas || 0) + '" onchange="autoBidV2.s(' + i + ',\'minRoas\',+this.value)"></td>' +
         '<td><span class="ab-op">' + (up ? '≤' : '>') + '</span><input type="number" min="0" step="10" value="' + (s.maxCpa || 0) + '" title="0 = ไม่ใช้" onchange="autoBidV2.s(' + i + ',\'maxCpa\',+this.value)"></td>' +
         '<td>' + (s.kind === 'pause' ? '<span class="ab-sub">–</span>' : '<input type="number" min="1" max="50" value="' + (s.pct || 10) + '" onchange="autoBidV2.s(' + i + ',\'pct\',+this.value)">') + '</td>' +
         '<td><button class="ab-x" onclick="autoBidV2.rm(' + i + ')">✕</button></td></tr>';
     });
-    h += '</tbody></table></div><div class="ab-sub">เพิ่มงบ: เข้าเงื่อนไขเมื่อซื้อ/ROAS ถึงที่ตั้ง (ใส่ 0 = ไม่ใช้เงื่อนไขนั้น) · ลด/ปิด: เมื่อใช้ไปถึงที่ตั้ง <b>และ</b> ซื้อน้อยกว่า <b>หรือ</b> ROAS ต่ำกว่า <b>หรือ</b> ฿/ซื้อสูงกว่า · % คิดจากงบของวันนี้ (งบตลอดชีพ = ที่เหลือ + ที่ใช้วันนี้) ไม่ใช่งบสะสมทั้งก้อน</div>';
+    h += '</tbody></table></div><div class="ab-sub">ค่าเริ่มต้นอิง ROAS: <b>ROAS ≥ 2 และมีซื้อเพิ่มจากรอบก่อน → เพิ่ม 10%</b> · <b>ROAS 1.4–2 → คงไว้</b> · <b>ROAS &lt; 1.4 หรือซื้อไม่เพิ่มจากรอบก่อน → ลด 10%</b> · เช็คเมื่อใช้ไปถึง % ของงบวันนี้ที่ตั้ง (ตัวงบหลักพันก็ใช้ % เดียวกัน) · ใส่ 0 = ไม่ใช้เงื่อนไขนั้น · ลด/ปิด: เมื่อเข้าเงื่อนไขใช้ไป <b>และ</b> ซื้อน้อยกว่า <b>หรือ</b> ROAS ต่ำกว่า <b>หรือ</b> ฿/ซื้อสูงกว่า <b>หรือ</b> ซื้อไม่เพิ่ม · % คิดจากงบของวันนี้ (งบตลอดชีพ = ที่เหลือ + ที่ใช้วันนี้) ไม่ใช่งบสะสมทั้งก้อน</div>';
     h += '<button class="ab-btn ghost" style="margin-top:8px" onclick="autoBidV2.addStage()">+ เพิ่มขั้น</button>';
     h += '<div class="ab-g" style="margin-top:12px"><label>เริ่มทำงานตั้งแต่<input type="time" value="' + esc(r.from || '09:00') + '" onchange="autoBidV2.f(\'from\',this.value)"></label>' +
       '<label>เพิ่มรวมไม่เกินต่อวัน (%)<input type="number" min="5" max="100" value="' + r.maxUpPct + '" onchange="autoBidV2.f(\'maxUpPct\',+this.value)"></label>' +
+      '<div class="full ab-lbl" style="margin-top:6px">แคมเปญที่ยิงใหม่</div>' +
+      '<label>ไม่แตะแคมเปญอายุน้อยกว่า (วัน)<input type="number" min="0" max="14" value="' + (r.newDays == null ? 3 : r.newDays) + '" onchange="autoBidV2.f(\'newDays\',+this.value)"></label>' +
+      '<label>ถ้าค่าทักถูก ปล่อยได้ถึง (วัน)<input type="number" min="0" max="14" value="' + (r.cheapDays == null ? 7 : r.cheapDays) + '" onchange="autoBidV2.f(\'cheapDays\',+this.value)"></label>' +
+      '<label>ค่าทักถือว่าถูกเมื่อ ≤ ฿ (0 = ไม่ใช้)<input type="number" min="0" step="5" value="' + (r.cheapMsg || 0) + '" onchange="autoBidV2.f(\'cheapMsg\',+this.value)"></label>' +
+      '<label>มีซื้อทั้งวันที่ 1 และ 2 → เพิ่มงบรายวันเป็น ฿ (0 = ไม่ใช้)<input type="number" min="0" step="100" value="' + (r.newUpTo == null ? 400 : r.newUpTo) + '" onchange="autoBidV2.f(\'newUpTo\',+this.value)"></label>' +
       '<label class="full ab-chk"><input type="checkbox"' + (r.pauseIfStuck ? ' checked' : '') + ' onchange="autoBidV2.f(\'pauseIfStuck\',this.checked)"> ถ้าลดงบไม่ได้เพราะใช้ไปเกือบหมดแล้ว (งบตลอดชีพลดต่ำกว่ายอดที่ใช้ไม่ได้) → <b>ปิดแคมเปญแทน</b></label>' +
       '<label>โหมด<select onchange="autoBidV2.f(\'mode\',this.value)"><option value="test"' + (r.mode !== 'live' ? ' selected' : '') + '>ทดลอง — บันทึกว่าจะทำอะไร ไม่เปลี่ยนจริง</option><option value="live"' + (r.mode === 'live' ? ' selected' : '') + '>ทำจริง — ปรับงบใน Facebook</option></select></label>' +
       '<label class="ab-chk" style="align-self:end"><input type="checkbox"' + (r.on ? ' checked' : '') + ' onchange="autoBidV2.f(\'on\',this.checked)"> เปิดใช้กติกานี้</label></div>';
@@ -92,9 +103,9 @@
     cancel: function () { S.ed = null; render(); },
     f: function (k, v) { S.ed[k] = v; if (k === 'prod') { S.ed.page = pagesOf(v)[0] || ''; S.ed.acts = null; } if (k === 'page') S.ed.acts = null; render(); },
     acc: function (i, on) { var r = S.ed, accs = accsOf(r.prod, r.page), sel = r.acts ? r.acts.map(function (a) { return a.name; }) : accs.slice(); var n = accs[i]; if (on && sel.indexOf(n) < 0) sel.push(n); if (!on) sel = sel.filter(function (x) { return x !== n; }); r.acts = sel.map(accObj).filter(Boolean); render(); },
-    s: function (i, k, v) { S.ed.stages[i][k] = v; if (k === 'kind' && v !== 'up' && !S.ed.stages[i].spendMin) S.ed.stages[i].spendMin = 300; render(); },
+    s: function (i, k, v) { S.ed.stages[i][k] = v; if (k === 'kind' && v !== 'up' && !S.ed.stages[i].spendMin && !S.ed.stages[i].spendPct) S.ed.stages[i].spendPct = 40; render(); },
     rm: function (i) { S.ed.stages.splice(i, 1); render(); },
-    addStage: function () { S.ed.stages.push({ at: '20:00', kind: 'up', minBuy: 15, minRoas: 2.5, pct: 10 }); render(); },
+    addStage: function () { S.ed.stages.push({ at: '22:00', kind: 'up', minBuy: 1, minRoas: 2, newBuy: 1, spendPct: 85, pct: 10 }); render(); },
     save: function () {
       var r = S.ed; if (!r.acts) r.acts = accsOf(r.prod, r.page).map(accObj).filter(Boolean);
       if (!r.acts.length) { alert('เลือกบัญชีอย่างน้อย 1 บัญชี'); return; } if (!r.stages.length) { alert('ต้องมีอย่างน้อย 1 ขั้น'); return; }
