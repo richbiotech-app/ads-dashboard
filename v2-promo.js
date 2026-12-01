@@ -53,13 +53,15 @@
   function visible() { var v = document.getElementById('promoView'); return v && v.style.display !== 'none'; }
   function toast(t) { var el = document.getElementById('promoToast'); if (!el) { el = document.createElement('div'); el.id = 'promoToast'; document.body.appendChild(el); } el.textContent = t; el.className = 'on'; clearTimeout(el._t); el._t = setTimeout(function () { el.className = ''; }, 2500); }
 
+  var TEL = { 'Olymplus': ['02-114-8354', '099-609-0902'], 'OlymplusMax': ['02-114-8354', '099-609-0902'], 'Dragon Blood (DB)': ['02-114-8354', '099-609-0902'], 'ขุนแผน': ['02-124-3032'], 'JUDO': ['02-114-7121'], 'Heaven Plus+': ['02-114-8540'], 'WOLF+': ['02-114-7221'], 'THE LORD': ['02-114-7507'], 'เจ้าขุน (JK)': ['02-114-7507'], 'So Pink': ['02-124-3086'], 'Liv Care': ['02-114-7009'], 'Bling Blink + Syn Biome': ['02-124-3933'] };
+  function telHtml(x) { var L = TEL[x.n] || []; if (!L.length) return ''; return '<div class="pr-tel" style="margin-top:6px;font-size:13px;color:#334155">📞 ' + L.map(function (p) { return '<a href="tel:' + p.replace(/-/g, '') + '" style="color:#1877F2;font-weight:600;text-decoration:none">' + esc(p) + '</a>'; }).join(' / ') + '</div>'; }
   function card(x, i) {
     var tm = teamsOf(x), free = x.ship;
     var rows = x.t.map(function (r) {
       var per = r[1] ? Math.round(r[2] / r[1]) : 0, note = r[3] || '';
       return '<tr><td>' + esc(r[0]) + (note ? ' <span class="pr-tag' + (/แนะนำ|คุ้ม/.test(note) ? ' hot' : '') + '">' + esc(note) + '</span>' : '') + '</td><td class="num"><b>฿' + fmt(r[2]) + '</b></td><td class="num pr-dim">' + (per ? '฿' + fmt(per) + '/' + esc(x.u) : '–') + '</td></tr>';
     }).join('');
-    return '<article class="pr-card"><div class="pr-ch"><div><h2>' + esc(x.n) + '</h2><div class="pr-meta">' + tm.map(function (t) { return '<span class="pr-team">' + esc(t) + '</span>'; }).join('') + (free ? '<span class="pr-free">ส่งฟรีทุกโปร</span>' : '') + '</div></div>' +
+    return '<article class="pr-card"><div class="pr-ch"><div><h2>' + esc(x.n) + '</h2><div class="pr-meta">' + tm.map(function (t) { return '<span class="pr-team">' + esc(t) + '</span>'; }).join('') + (free ? '<span class="pr-free">ส่งฟรีทุกโปร</span>' : '') + '</div>' + telHtml(x) + '</div>' +
       '<button class="pr-copy" onclick="promoV2.copy(' + i + ')" title="คัดลอกข้อความโปรไปวางในแชท">คัดลอก</button></div>' +
       '<table class="pr-tb"><thead><tr><th>โปร</th><th class="num">ราคา</th><th class="num">ตกชิ้นละ</th></tr></thead><tbody>' + rows + '</tbody></table></article>';
   }
