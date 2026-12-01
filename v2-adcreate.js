@@ -146,6 +146,8 @@
       var tg = null, reg = null, attr = null;
       if (S.tpl) { var ts = await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
       if (!tg) { tg = { geo_locations: { countries: ['TH'] }, age_min: +S.ageMin || 20, age_max: +S.ageMax || 65 }; if (S.gender) tg.genders = [+S.gender]; }
+      /* Facebook บังคับระบุ Advantage+ audience (เปิด/ปิด) · ไม่มีในต้นแบบ → 0 = ใช้กลุ่มเป้าหมายตามที่ตั้งเป๊ะ ๆ */
+      if (!tg.targeting_automation || tg.targeting_automation.advantage_audience == null) { tg = Object.assign({}, tg, { targeting_automation: Object.assign({}, tg.targeting_automation || {}, { advantage_audience: 0 }) }); }
       if (!reg) { try { var rr = await G('GET', S.act + '/adsets?fields=regional_regulated_categories,regional_regulation_identities&limit=15'); reg = (rr.data || []).filter(function (x) { return x.regional_regulated_categories && x.regional_regulation_identities; })[0] || null; } catch (e) {} }
       if (!reg) {
         /* บัญชีนี้ยังไม่เคยมีชุดโฆษณาที่ระบุผู้ลงโฆษณา → ใช้ผู้ลงโฆษณาที่ยืนยันแล้วจากบัญชีอื่นของเฟสนี้ (บัญชีที่ผูกเพจเดียวกันก่อน) */
