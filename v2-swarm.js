@@ -223,7 +223,7 @@
           try {
             var cc = await fbPost(tm.id + '/campaigns', d.target, { name: name, objective: c.objective, special_ad_categories: c.special_ad_categories || [], buying_type: c.buying_type || 'AUCTION', is_adset_budget_sharing_enabled: false, status: d.status });
             cid = cc.id;
-            var body = { name: name, campaign_id: cid, optimization_goal: _goal || s.optimization_goal, billing_event: s.billing_event, bid_strategy: s.bid_strategy || 'LOWEST_COST_WITHOUT_CAP', destination_type: s.destination_type, promoted_object: s.promoted_object, targeting: s.targeting, lifetime_budget: Math.round(d.budget * 100), end_time: Math.floor(end.getTime() / 1000), status: d.status };
+            var body = { name: name, campaign_id: cid, optimization_goal: _goal || s.optimization_goal, billing_event: s.billing_event, bid_strategy: s.bid_strategy || 'LOWEST_COST_WITHOUT_CAP', destination_type: s.destination_type, promoted_object: s.promoted_object, targeting: (s.targeting && (!s.targeting.targeting_automation || s.targeting.targeting_automation.advantage_audience == null)) ? Object.assign({}, s.targeting, { targeting_automation: Object.assign({}, s.targeting.targeting_automation || {}, { advantage_audience: 0 }) }) : s.targeting, lifetime_budget: Math.round(d.budget * 100), end_time: Math.floor(end.getTime() / 1000), status: d.status };
             if (start) body.start_time = Math.floor(start.getTime() / 1000);
             if (s.bid_amount) body.bid_amount = s.bid_amount;
             if (s.attribution_spec) body.attribution_spec = s.attribution_spec;
