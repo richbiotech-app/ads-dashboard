@@ -52,7 +52,7 @@
   }
   function modeKeys() { return S.mode === 'both' ? ['conv', 'buy'] : [S.mode]; }
   function swapGoal(base, k) { if (k === 'conv') { return /การซื้อ/.test(base) ? base.replace(/การซื้อ/g, 'สนทนา') : (/สนทนา/.test(base) ? base : base + ' สนทนา'); } return /สนทนา/.test(base) ? base.replace(/สนทนา/g, 'การซื้อ') : (/การซื้อ/.test(base) ? base : base + ' การซื้อ'); }
-  function postNum() { if (S.pid) return S.pid; if (S.src === 'post' && curPage()) { var st = parsePost(S.post, curPage().id); if (st) return st.split('_')[1]; } return S.busy ? '' : '[เลขโพสต์]'; }
+  function postNum() { if (S.pid) return S.pid; if (S.src === 'post' && curPage()) { var st = parsePost(S.post, curPage().id); if (st) return st.split('_')[1]; } return S.busy ? '' : (S.src === 'post' ? '[เลขโพสต์ — ใส่ลิงก์โพสต์ด้านบนก่อน]' : '[เลขโพสต์ใหม่ — ใส่ให้เองหลังสร้างเสร็จ]'); }
   function withId(s, pid) { if (!pid || s.indexOf(pid) >= 0) return s; var m = /(สนทนา|การซื้อ)(?!.*(สนทนา|การซื้อ))/.exec(s); return m ? s.slice(0, m.index) + pid + ' ' + s.slice(m.index) : s + ' ' + pid; }
   /* เลขลำดับต่อจากโพสต์เดิม: นับจากแคมเปญในบัญชีที่ชื่อมีเลขโพสต์นี้ + ที่เพิ่งสร้างในหน้านี้ */
   try { S.seq = JSON.parse(localStorage.getItem('acSeq') || '{}'); } catch (e) { S.seq = {}; }
