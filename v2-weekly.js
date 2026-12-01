@@ -162,6 +162,7 @@
       kpi('คนทัก', n0(T.w1.c), chg(pct(T.w1.c, T.w0.c))) +
       kpi('% ปิดการขาย', cl1.toFixed(1) + '%', chgPt(cl1 - cl0)) +
       kpi('ต้นทุน/ซื้อ', baht(T.w1.o ? T.w1.a / T.w1.o : 0), chg(pct(T.w1.o ? T.w1.a / T.w1.o : 0, T.w0.o ? T.w0.a / T.w0.o : 0), true)) +
+      kpi('ต้นทุน/ทัก', baht(T.w1.c ? T.w1.a / T.w1.c : 0), chg(pct(T.w1.c ? T.w1.a / T.w1.c : 0, T.w0.c ? T.w0.a / T.w0.c : 0), true)) +
       '</div>';
     // ไฮไลต์
     var gr = P.filter(function (m) { return m.sg !== null && m.w0.s > 20000; }).sort(function (a, b) { return b.sg - a.sg; });
@@ -214,6 +215,7 @@
       mini('คนทัก / ซื้อ', n0(a.c) + ' / ' + n0(a.o), '') +
       mini('% ปิด', m.cl1.toFixed(1) + '%', m.w0.c ? '<span class="wk-' + (m.cl1 - m.cl0 >= 0 ? 'up' : 'dn') + '">' + arrowPt(m.cl1 - m.cl0) + '</span>' : '') +
       mini('ต้นทุน/ซื้อ', baht(a.o ? a.a / a.o : 0), '') +
+      (function () { var c1 = a.c ? a.a / a.c : 0, c0 = m.w0 && m.w0.c ? m.w0.a / m.w0.c : 0, p = c1 && c0 ? (c1 - c0) / c0 * 100 : null; return mini('ต้นทุน/ทัก', baht(c1), p !== null ? '<span class="wk-' + (p <= 0 ? 'up' : 'dn') + '">' + arrowPc(p) + '</span>' : ''); })() +
       '</div>' +
       (m.todo.length ? '<div class="wk-todo"><b>👉 ควรทำ</b><ul>' + m.todo.map(function (t) { return '<li class="wk-t-' + t[0] + '">' + esc(t[1]) + '</li>'; }).join('') + '</ul></div>' : '') +
       (good.length ? '<div class="wk-cl"><b class="wk-up">ควรเพิ่ม / รุมยิง</b>' + good.map(campLink).join('') + '</div>' : '') +
