@@ -24,7 +24,7 @@
     for (var a = 0; ; a++) {
       var j = await post('graph', { id: S.fb, method: method, path: path, body: body });
       if (j && j.error) {
-        if (isRate(j.error) && a < 3 && S.busy) { var w = 20 * (a + 1); S.log.push({ t: 'Facebook จำกัดความถี่การเรียกของบัญชีนี้ — รอ ' + w + ' วิแล้วลองใหม่ (' + (a + 1) + '/3)', c: '' }); render(); await sleep(w * 1000); continue; }
+        if (isRate(j.error) && a < 3 && S.busy) { var w = [45, 90, 180][a]; S.log.push({ t: 'Facebook จำกัดความถี่การเรียกของบัญชีนี้ — รอ ' + w + ' วิแล้วลองใหม่ (' + (a + 1) + '/3)', c: '' }); render(); await sleep(w * 1000); continue; }
         if (isRate(j.error)) throw new Error('Facebook จำกัดความถี่ของบัญชีนี้ชั่วคราว — รอ 10–15 นาทีแล้วกดสร้างอีกครั้ง (ระบบจำคลิปและครีเอทีฟไว้ ไม่ต้องอัปใหม่)');
         throw new Error(errMsg(j));
       }
@@ -74,13 +74,15 @@
     }).catch(function () { S.err = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; S.list = []; render(); });
   }
   function pickAct() { var o = accOptions(); if (!o.some(function (a) { return a.id === S.act; })) S.act = o.length ? o[0].id : ''; loadTpls(); }
+  /* โหลดกลุ่มเป้าหมายต้นแบบไว้ก่อนกดสร้าง → ตอนสร้างเรียก Facebook น้อยลง (บัญชีที่ไม่มีแอดวิ่งได้โควตาน้อย) */
+  function preTpl() { if (!S.tpl) return; S.tplCache = S.tplCache || {}; if (S.tplCache[S.tpl]) return; var id = S.tpl; G('GET', id + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1').then(function (j) { S.tplCache[id] = j; }).catch(function () {}); }
   function loadTpls() {
     if (!S.act || S.tplsFor === S.fb + S.act) return;
     S.tplsFor = S.fb + S.act; S.tpls = null; S.tpl = '';
     G('GET', S.act + '/campaigns?fields=name&effective_status=["ACTIVE"]&limit=100').then(function (j) {
       S.tpls = (j.data || []).map(function (c) { return { id: c.id, name: c.name }; });
       var pg = curPage(), best = S.tpls.filter(function (c) { return /การซื้อ/.test(c.name); })[0] || S.tpls[0];
-      S.tpl = best ? best.id : ''; render();
+      S.tpl = best ? best.id : ''; render(); preTpl();
     }).catch(function (e) { S.tpls = []; S.tplErr = e.message; render(); });
   }
 
@@ -97,14 +99,14 @@
     return vid;
   }
   async function waitVideo(vid) {
-    for (var i = 0; i < 72; i++) {
+    for (var i = 0; i < 45; i++) {
       var j = await G('GET', vid + '?fields=status,thumbnails{uri,is_preferred}');
       var vs = j.status && j.status.video_status;
       if (vs === 'error') throw new Error('Facebook ประมวลผลคลิปไม่ผ่าน');
       var th = (j.thumbnails && j.thumbnails.data) || [], pref = th.filter(function (x) { return x.is_preferred; })[0] || th[0];
       if (vs === 'ready' && pref) return pref.uri;
-      S.log[S.log.length - 1].t = 'รอ Facebook ประมวลผลคลิป… ' + (i * 5) + ' วิ' + (j.status && j.status.processing_progress ? ' (' + j.status.processing_progress + '%)' : ''); render();
-      await sleep(5000);
+      S.log[S.log.length - 1].t = 'รอ Facebook ประมวลผลคลิป… ' + (i * 8) + ' วิ' + (j.status && j.status.processing_progress ? ' (' + j.status.processing_progress + '%)' : ''); render();
+      await sleep(8000);
     }
     throw new Error('รอประมวลผลคลิปนานเกิน 6 นาที — ลองกดสร้างใหม่อีกครั้ง (คลิปอัปแล้ว)');
   }
@@ -150,7 +152,7 @@
       pl = plan(); if (S.pid) log('เลขโพสต์ ' + S.pid + ' (ใส่ในชื่อแคมเปญแล้ว)', 'ok');
       /* 2) กลุ่มเป้าหมาย + ผู้ลงโฆษณาที่ยืนยันแล้ว (ข้อบังคับไทย) */
       var tg = null, reg = null, attr = null;
-      if (S.tpl) { var ts = await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
+      if (S.tpl) { var ts = (S.tplCache || {})[S.tpl] || await G('GET', S.tpl + '/adsets?fields=targeting,attribution_spec,regional_regulated_categories,regional_regulation_identities&limit=1'); var t0 = (ts.data || [])[0]; if (t0) { tg = t0.targeting; attr = t0.attribution_spec; if (t0.regional_regulated_categories) reg = t0; } }
       if (!tg) { tg = { geo_locations: { countries: ['TH'] }, age_min: +S.ageMin || 20, age_max: +S.ageMax || 65 }; if (S.gender) tg.genders = [+S.gender]; }
       /* Facebook บังคับระบุ Advantage+ audience (เปิด/ปิด) · ไม่มีในต้นแบบ → 0 = ใช้กลุ่มเป้าหมายตามที่ตั้งเป๊ะ ๆ */
       if (!tg.targeting_automation || tg.targeting_automation.advantage_audience == null) { tg = Object.assign({}, tg, { targeting_automation: Object.assign({}, tg.targeting_automation || {}, { advantage_audience: 0 }) }); }
@@ -251,6 +253,7 @@
     if (k === 'fb') { S.page = ''; var f = curFb(); var pg = f ? (f.pages || []).filter(function (p) { return p.ads; })[0] : null; S.page = pg ? pg.id : ''; S.tplsFor = ''; pickAct(); }
     if (k === 'page') { S.tplsFor = ''; pickAct(); }
     if (k === 'act') { loadTpls(); }
+    if (k === 'tpl') { preTpl(); }
     if (k === 'src') { S.file = null; S.fileUrl = ''; }
     savePrefs();
     if (quiet && (k === 'post' || k === 'msg' || k === 'head' || k === 'base' || k === 'ageMin' || k === 'ageMax' || k === 'budget')) { clearTimeout(set.t); set.t = setTimeout(render, k === 'msg' ? 600 : 250); return; }
