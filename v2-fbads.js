@@ -152,7 +152,7 @@
     else if (a.roas < 1) h += '<div class="v2-banner v2-b-bad"><b>ROAS ' + a.roas.toFixed(2) + ' — ขาดทุนในช่วงนี้</b> · ดูแคมเปญที่ใช้เงินมากแต่ยังไม่มีคนซื้อด้านล่าง</div>';
     h += kpis(a, [['CTR', a.imp ? a.ctr.toFixed(2) + '%' : '–', ''], ['การแสดงผล', int(a.imp), '']]);
     h += '<div class="v2-actions"><button onclick="fbV2.old()">ย้ายไปเพจอื่น / สถานะบัญชี / Ad Creatives (หน้าเดิม)</button></div>';
-    h += '<section class="v2-card v2-tablecard"><div class="v2-tablehead"><h2>แคมเปญ (' + camps.length + ')</h2><span class="v2-dim">ช่องสีเหลือง = แผนงบวันนี้ ' + T + '</span></div><div class="v2-scroll"><table class="v2-table v2-camp"><thead><tr><th>สถานะ</th><th>แคมเปญ</th><th class="r">ค่าแอด</th><th class="r">CTR</th><th class="r">ทัก</th><th class="r">฿/ทัก</th><th class="r">ซื้อ</th><th class="c">ROAS</th><th class="r">฿/ซื้อ</th><th class="v2-plan c" colspan="3">ยอดเก่า → ยอดใหม่</th><th class="c">จัดการ</th></tr></thead><tbody>';
+    h += '<section class="v2-card v2-tablecard"><div class="v2-tablehead"><h2>แคมเปญ (' + camps.length + ')</h2><span class="v2-dim">ช่องสีเหลือง = แผนงบวันนี้ ' + T + '</span><button onclick="fbV2.aiFill(this)" title="ใช้กติกาเดียวกับหน้า AI วิเคราะห์ Ads · กรอกเฉพาะแคมเปญที่ยังว่าง" style="margin-left:12px;background:#1877F2;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">🤖 AI กรอกยอดอัตโนมัติ</button></div><div class="v2-scroll"><table class="v2-table v2-camp"><thead><tr><th>สถานะ</th><th>แคมเปญ</th><th class="r">ค่าแอด</th><th class="r">CTR</th><th class="r">ทัก</th><th class="r">฿/ทัก</th><th class="r">ซื้อ</th><th class="c">ROAS</th><th class="r">฿/ซื้อ</th><th class="v2-plan c" colspan="3">ยอดเก่า → ยอดใหม่</th><th class="c">จัดการ</th></tr></thead><tbody>';
     if (!camps.length) h += '<tr><td colspan="13" class="c v2-dim">ไม่มีแคมเปญในช่วงนี้</td></tr>';
     camps.forEach(function (c) {
       var st = c.info.status || '', on = st === 'ACTIVE', id = c.info.id || '', ended = on && !live(c.info);
@@ -295,6 +295,20 @@
   function afterModal(id) { var t = setInterval(function () { if (!document.getElementById(id)) { clearInterval(t); setTimeout(render, 600); } }, 300); }
   window.fbV2 = {
     open: open, render: render,
+    aiFill: function (btn) {
+      var acc = S.acc, prod = prodOfAcc(acc) || (S.p && S.p.product) || '';
+      if (!window.aiPlanV2 || !window.aiPlanV2.fillAcc) { alert('ระบบ AI วิเคราะห์ Ads ยังไม่พร้อม ลองโหลดหน้าใหม่'); return; }
+      if (!prod) { alert('ไม่พบว่าบัญชีนี้อยู่สินค้าไหน'); return; }
+      btn.disabled = true; btn.textContent = 'AI กำลังวิเคราะห์…';
+      setTimeout(function () {
+        window.aiPlanV2.fillAcc(prod, acc, function (i, n) { btn.textContent = 'กำลังกรอก ' + i + '/' + n + '…'; }).then(function (r) {
+          btn.disabled = false; btn.textContent = '🤖 AI กรอกยอดอัตโนมัติ';
+          if (r && r.err) alert(r.err);
+          else if (r && !r.cancel) alert('กรอกแล้ว ' + r.done + ' แคมเปญ' + (r.fail ? ' · ไม่สำเร็จ ' + r.fail : '') + '\nงบรวม ฿' + Math.round(r.so).toLocaleString() + ' → ฿' + Math.round(r.sn).toLocaleString());
+          render();
+        });
+      }, 30);
+    },
     go: function (l) { if (l === 'root') { S.p = S.pg = S.h = S.acc = null; } if (l === 'product') { S.pg = S.h = S.acc = null; } if (l === 'page') { S.h = S.acc = null; } S.lvl = l; render(); window.scrollTo(0, 0); },
     product: function (i) { S.p = FB_HIERARCHY[i]; S.pg = S.h = S.acc = null; S.owner = ''; S.lvl = 'product'; render(); window.scrollTo(0, 0); },
     page: function (i) { S.pg = S.p.pages[i]; S.h = S.acc = null; S.lvl = 'page'; render(); window.scrollTo(0, 0); },
