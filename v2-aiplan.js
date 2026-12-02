@@ -192,6 +192,27 @@
   window.aiPlanV2 = {
     who: function (w) { S.who = w; if (S.prod && w && whoOf(S.prod) !== w) { S.prod = ''; S.rows = []; } savePrefs(); render(); },
     prod: function (p) { S.prod = p; S.pages = null; savePrefs(); refresh(); },
+    /* ใช้จากหน้าบัญชี (Facebook Ads): คิดแผนของสินค้า แล้วกรอกเฉพาะแคมเปญของบัญชีนั้นที่ยังไม่มีโน้ตวันนี้ */
+    fillAcc: async function (prod, acc, onProg) {
+      if (S.busy) return { err: 'AI กำลังกรอกอยู่ รอสักครู่' };
+      S.day = 0; S.prod = prod; S.pages = null; S.edits = {};
+      try { learn(prod); build(); } catch (e) { return { err: 'วิเคราะห์ไม่สำเร็จ: ' + e.message }; }
+      var rows = (S.rows || []).filter(function (r) { return r.c.a === acc && !r.ex; });
+      if (!rows.length) return { err: 'ไม่มีแคมเปญให้กรอก — กรอกครบแล้ว หรือแคมเปญยังไม่เคยใช้เงิน' };
+      var so = 0, sn = 0, up = 0, dn = 0, x = 0; rows.forEach(function (r) { var v = finalNew(r), o = +r.old || 0; so += o; sn += v === 'ปิด' ? 0 : +v; if (v === 'ปิด') x++; else if (+v > o) up++; else if (+v < o) dn++; });
+      if (!confirm('🤖 AI กรอกยอดเก่า/ยอดใหม่ ' + rows.length + ' แคมเปญ\nบัญชี ' + acc + ' · ' + prod + ' · วันที่ ' + S.D + '\nเพิ่ม ' + up + ' · ลด ' + dn + ' · ปิด ' + x + ' · คง ' + (rows.length - up - dn - x) + '\nงบรวม ฿' + fmt(so) + ' → ฿' + fmt(sn) + '\n(ไม่ทับตัวที่มีโน้ตแล้ว · ใช้กติกาเดียวกับหน้า AI วิเคราะห์ Ads) ยืนยัน?')) return { cancel: true };
+      if (!window._fbNotesSave) return { err: 'ระบบบันทึกโน้ตยังไม่พร้อม ลองโหลดหน้าใหม่' };
+      S.busy = true; var prevA = window.fbAccount, prevC = window._fbNotesSkipCheck, D = S.D, fail = 0, done = 0;
+      window._fbNotesSkipCheck = true;
+      try {
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i], cur = (notes()[D] || {})[r.c.n];
+          if (!(cur && (cur.old || cur.new))) { try { window.fbAccount = r.c.a; await window._fbNotesSave(D, r.c.n, 'old', String(r.old)); await sleep(1200); await window._fbNotesSave(D, r.c.n, 'new', String(finalNew(r))); await sleep(1200); done++; } catch (e) { fail++; } }
+          if (onProg) onProg(i + 1, rows.length);
+        }
+      } finally { window.fbAccount = prevA; window._fbNotesSkipCheck = prevC; S.busy = false; }
+      return { done: done, fail: fail, so: so, sn: sn };
+    },
     allPages: function () { S.pages = null; render(); },
     page: function (i) { var pages = []; (S.rows || []).forEach(function (r) { if (pages.indexOf(r.c.page) < 0) pages.push(r.c.page); }); var pg = pages[i]; if (!S.pages) { S.pages = {}; pages.forEach(function (x) { S.pages[x] = false; }); } S.pages[pg] = S.pages[pg] === false; if (pages.every(function (x) { return S.pages[x] !== false; })) S.pages = null; render(); },
     day: function (d) { S.day = d; refresh(); },
