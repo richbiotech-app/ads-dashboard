@@ -48,7 +48,7 @@
 
   /* ── กติกา (ชุดเดียวกับที่ Claude ใช้กรอกทุกวัน) · P = ค่าที่เรียนรู้ ── */
   var MIN_PRICE = { 'เจ้าขุน': 350, 'Heavenplus+': 199, 'Olymplus': 199, 'JUDO': 538, 'THE LORD': 199, 'Dragon Blood': 290, 'ขุนแผน': 199, 'OlymplusMax': 249, 'LIV CARE': 350, 'BLING&SYN': 249, 'Sopink': 199, 'Wolf': 199 };
-  function fakeBuy(m) { var mp = MIN_PRICE[S.prod], b = m.d3[2], r = m.d3[1]; if (!mp || !(b >= 2)) return 0; var bill = r / b; return bill < mp * 0.8 ? Math.round(bill) : 0; }
+  function fakeBuy(m) { var mp = MIN_PRICE[S.prod], b = m.d3[2], r = m.d3[1]; if (!mp || !(b >= 2)) return 0; var bill = r / b; return bill < mp * 0.8 ? String(Math.round(bill)) : 0; }
   function decide(c, m, old, closedRun, P, over) {
     var r0 = decide0(c, m, old, closedRun, P, over), fk = fakeBuy(m);
     if (fk) r0.why = '⚠️ ซื้ออาจไม่จริง (บิลเฉลี่ย ฿' + fk + ' < ราคาโปรถูกสุด) · ' + r0.why;
