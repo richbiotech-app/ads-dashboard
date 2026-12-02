@@ -5,9 +5,9 @@
   if (window.launchedV2) return;
   var PEOPLE = ['MOS', 'DOM', 'JAM', 'NUNE', 'TER', 'BALL'];
   var MIN_PRICE = { 'เจ้าขุน': 350, 'Heavenplus+': 199, 'Olymplus': 199, 'JUDO': 538, 'THE LORD': 199, 'Dragon Blood': 290, 'ขุนแผน': 199, 'OlymplusMax': 249, 'LIV CARE': 350, 'BLING&SYN': 249, 'Sopink': 199, 'Wolf': 199 };
-  var S = { who: '', prod: '', page: '', range: '7', mode: 'all', sort: 'date', show: 200, idx: null, idxKey: '' };
-  try { var sv = JSON.parse(localStorage.getItem('rb_launched_v1') || '{}'); ['who', 'range', 'mode'].forEach(function (k) { if (sv[k] != null) S[k] = sv[k]; }); } catch (e) {}
-  function keep() { try { localStorage.setItem('rb_launched_v1', JSON.stringify({ who: S.who, range: S.range, mode: S.mode })); } catch (e) {} }
+  var S = { who: '', prod: '', page: '', range: '7', mode: 'all', sort: 'date', show: 200, idx: null, idxKey: '', view: 'daily', fold: {} };
+  try { var sv = JSON.parse(localStorage.getItem('rb_launched_v1') || '{}'); ['who', 'range', 'mode', 'view'].forEach(function (k) { if (sv[k] != null) S[k] = sv[k]; }); } catch (e) {}
+  function keep() { try { localStorage.setItem('rb_launched_v1', JSON.stringify({ who: S.who, range: S.range, mode: S.mode, view: S.view })); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function jsq(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
   function fmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
@@ -44,8 +44,8 @@
       (dm[acc] || []).forEach(function (r) {
         var k = acc + '|' + r.campaign, c = out[k];
         if (!c) { c = out[k] = { acc: acc, n: r.campaign, prod: info.prod, page: info.page, who: info.who, days: {}, first: r.date }; }
-        var d = c.days[r.date] || (c.days[r.date] = { s: 0, rev: 0, buy: 0, chat: 0 });
-        d.s += +r.spend || 0; d.rev += +r.revenue || 0; d.buy += +r.purchases || 0; d.chat += +r.conversations || 0;
+        var d = c.days[r.date] || (c.days[r.date] = { s: 0, rev: 0, buy: 0, chat: 0, clk: 0 });
+        d.clk += +r.clicks || 0; d.s += +r.spend || 0; d.rev += +r.revenue || 0; d.buy += +r.purchases || 0; d.chat += +r.conversations || 0;
         if (r.date < c.first) c.first = r.date;
       });
     });
@@ -61,9 +61,17 @@
     Object.keys(c.days).forEach(function (d) { if (upto && d > upto) return; if (d < c.launch && c.src === 'name') { /* ใช้เงินก่อนวันในชื่อ = ชื่อเก่า → นับด้วย */ } var x = c.days[d]; a.s += x.s; a.rev += x.rev; a.buy += x.buy; a.chat += x.chat; });
     return a;
   }
-  function rangeFrom() { var t = today(); if (S.range === 'month') return t.slice(0, 8) + '01'; return addD(t, -(+S.range - 1)); }
+  function rangeFrom() { var t = today(), r = String(S.range); if (r.indexOf('d:') === 0) return r.slice(2); if (r.indexOf('m:') === 0) return r.slice(2) + '-01'; if (r === 'month') return t.slice(0, 8) + '01'; return addD(t, -(+r - 1)); }
+  function rangeTo() { var r = String(S.range); if (r.indexOf('d:') === 0) return r.slice(2); if (r.indexOf('m:') === 0) return addD(addD(r.slice(2) + '-01', 32).slice(0, 8) + '01', -1); return today(); }
+  function rangeOpts() {
+    var t = today(), o = [['1', 'วันนี้'], ['3', '3 วัน'], ['7', '7 วัน'], ['14', '14 วัน'], ['30', '30 วัน'], ['month', 'เดือนนี้']], ms = [], ds = [];
+    for (var i = 0; i < 90; i++) { var d = addD(t, -i); ds.push(['d:' + d, thd(d) + (i === 0 ? ' (วันนี้)' : i === 1 ? ' (เมื่อวาน)' : '')]); if (ms.indexOf(d.slice(0, 7)) < 0) ms.push(d.slice(0, 7)); }
+    var MN = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    var opt = function (v) { return '<option value="' + v[0] + '"' + (String(S.range) === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; };
+    return '<optgroup label="ช่วง">' + o.map(opt).join('') + '</optgroup><optgroup label="ทั้งเดือน">' + ms.map(function (m) { return opt(['m:' + m, 'ทั้งเดือน ' + MN[+m.slice(5, 7) - 1] + ' ' + String(+m.slice(0, 4) + 543).slice(2)]); }).join('') + '</optgroup><optgroup label="เลือกวัน">' + ds.map(opt).join('') + '</optgroup>';
+  }
   function rows() {
-    var from = rangeFrom(), to = today();
+    var from = rangeFrom(), to = rangeTo();
     return build().filter(function (c) {
       if (c.launch < from || c.launch > to) return false;
       if (S.who === '-') { if (c.who) return false; } else if (S.who && c.who !== S.who) return false;
@@ -75,6 +83,48 @@
       return { c: c, a: a, roas: a.s ? a.rev / a.s : 0, cpb: a.buy ? a.s / a.buy : 0, cpc: a.chat ? a.s / a.chat : 0 };
     }).filter(function (x) { return x.a.s > 0 || x.c.status === 'ACTIVE'; });
   }
+  function dailyRows() {
+    var from = rangeFrom(), to = rangeTo(), out = [];
+    build().forEach(function (c) {
+      if (S.who === '-') { if (c.who) return; } else if (S.who && c.who !== S.who) return;
+      if (S.prod && c.prod !== S.prod) return;
+      if (S.page && c.page !== S.page) return;
+      Object.keys(c.days).forEach(function (d) { if (d < from || d > to) return; var x = c.days[d]; if (!(x.s > 0) && !x.chat && !x.buy) return; out.push({ d: d, c: c, x: x }); });
+    });
+    return out;
+  }
+  function budgetNote(d, n) { var N = window._fbNotes || {}, v = (N[d] || {})[n]; return v ? (v.new || v.old || '') : ''; }
+  function renderDaily(h) {
+    var L = dailyRows(), by = {};
+    L.forEach(function (r) { var w = r.c.who || '-', b = by[w] || (by[w] = { camp: {}, s: 0, rev: 0, buy: 0, chat: 0 }); b.camp[r.c.acc + '|' + r.c.n] = 1; b.s += r.x.s; b.rev += r.x.rev; b.buy += r.x.buy; b.chat += r.x.chat; });
+    var whoList = PEOPLE.concat(['-']).filter(function (w) { return by[w] && (!S.who || S.who === w); });
+    h += '<div class="ln-cards">' + (whoList.length ? whoList.map(function (w) { var b = by[w], r = b.s ? b.rev / b.s : 0; return '<div class="ln-pc' + (S.who === w ? ' on' : '') + '" onclick="launchedV2.set(\'who\',\'' + w + '\')"><div class="ln-pn">' + (w === '-' ? 'ไม่ระบุ' : w) + '</div><div class="ln-big">฿' + fmt(b.s) + ' <small>ค่า ADS</small></div><div class="ln-row"><span>ยอดขาย ฿' + fmt(b.rev) + '</span><span class="ln-r ' + tone(r, b.s) + '">' + (b.rev ? (b.s / b.rev * 100).toFixed(1) + '% ADS' : '–') + '</span></div><div class="ln-sub">' + Object.keys(b.camp).length + ' แคมเปญ · ทัก ' + fmt(b.chat) + ' · ซื้อ ' + fmt(b.buy) + (b.buy ? ' (฿' + fmt(b.s / b.buy) + '/ซื้อ)' : '') + '</div></div>'; }).join('') : '<div class="ln-card ln-empty">ไม่มีข้อมูลในช่วงนี้</div>') + '</div>';
+    var days = {}; L.forEach(function (r) { (days[r.d] = days[r.d] || []).push(r); });
+    var ds = Object.keys(days).sort().reverse(), shown = 0;
+    h += '<div class="ln-card"><div class="ln-tt"><b>บันทึกรายวัน (' + L.length + ' แถว)</b><span class="ln-sub">วันที่ → เพจของคนนั้น (แถวสีเทา = รวมเพจ + บัญชีที่ยิงเพจนี้) → แคมเปญละ 1 แถว · กดแถววันที่เพื่อย่อ/ขยาย</span></div><div class="ln-tw"><table class="ln-tb"><thead><tr><th>วันที่</th><th>คนยิง</th><th>สินค้า / เพจ</th><th>แอดที่ยิง</th><th class="n">คนทัก</th><th class="n">ค่าคลิก</th><th class="n">จำนวนซื้อ</th><th class="n">ต้นทุน/ซื้อ</th><th class="n">%ทัก→ซื้อ</th><th class="n">ยอดขาย</th><th class="n">ค่า ADS</th><th class="n">%ค่า ADS</th><th>บัญชีที่ยิง</th><th>สถานะ</th><th class="n">ยอดยิง</th></tr></thead><tbody>';
+    ds.forEach(function (d) {
+      if (shown >= S.show) return;
+      var rs = days[d].sort(function (a, b) { var ka = (a.c.who || 'zz') + '|' + a.c.page + '|' + a.c.acc + '|' + a.c.n, kb = (b.c.who || 'zz') + '|' + b.c.page + '|' + b.c.acc + '|' + b.c.n; return ka < kb ? -1 : ka > kb ? 1 : 0; }), t = { s: 0, rev: 0, buy: 0, chat: 0, clk: 0 };
+      rs.forEach(function (r) { t.s += r.x.s; t.rev += r.x.rev; t.buy += r.x.buy; t.chat += r.x.chat; t.clk += r.x.clk; });
+      var fold = !!S.fold[d];
+      h += '<tr class="ln-day" onclick="launchedV2.fold(\'' + d + '\')"><td colspan="4"><b>' + (fold ? '▸ ' : '▾ ') + thd(d) + '</b> <span class="ln-sub">' + rs.length + ' แคมเปญ</span></td><td class="n">' + fmt(t.chat) + '</td><td class="n">' + fmt(t.clk) + '</td><td class="n">' + fmt(t.buy) + '</td><td class="n">' + (t.buy ? '฿' + fmt(t.s / t.buy) : '–') + '</td><td class="n">' + (t.chat ? (t.buy / t.chat * 100).toFixed(1) + '%' : '–') + '</td><td class="n">฿' + fmt(t.rev) + '</td><td class="n">฿' + fmt(t.s) + '</td><td class="n">' + (t.rev ? (t.s / t.rev * 100).toFixed(1) + '%' : '–') + '</td><td colspan="3"></td></tr>';
+      if (fold) return;
+      var pg = {}; rs.forEach(function (r) { var k = (r.c.who || '') + '|' + r.c.page, g = pg[k] || (pg[k] = { acc: [], s: 0, rev: 0, buy: 0, chat: 0 }); if (g.acc.indexOf(r.c.acc) < 0) g.acc.push(r.c.acc); g.s += r.x.s; g.rev += r.x.rev; g.buy += r.x.buy; g.chat += r.x.chat; });
+      var lastPg = '', lastAcc = '';
+      rs.forEach(function (r) {
+        if (shown >= S.show) return; shown++;
+        var pk = (r.c.who || '') + '|' + r.c.page;
+        if (pk !== lastPg) { var g = pg[pk]; lastPg = pk; lastAcc = ''; h += '<tr class="ln-pg"><td></td><td><b>' + esc(r.c.who || '–') + '</b></td><td colspan="2"><b>' + esc(r.c.page || 'ไม่ทราบเพจ') + '</b> <span class="ln-sub">' + esc(r.c.prod) + ' · ' + g.acc.length + ' บัญชี: ' + esc(g.acc.join(', ')) + '</span></td><td class="n">' + fmt(g.chat) + '</td><td></td><td class="n">' + fmt(g.buy) + '</td><td class="n">' + (g.buy ? '฿' + fmt(g.s / g.buy) : '–') + '</td><td class="n">' + (g.chat ? (g.buy / g.chat * 100).toFixed(1) + '%' : '–') + '</td><td class="n">฿' + fmt(g.rev) + '</td><td class="n">฿' + fmt(g.s) + '</td><td class="n">' + (g.rev ? (g.s / g.rev * 100).toFixed(1) + '%' : '–') + '</td><td colspan="3"></td></tr>'; }
+        var newAcc = r.c.acc !== lastAcc; lastAcc = r.c.acc;
+        var x = r.x, c = r.c, bn = budgetNote(d, c.n), fk = MIN_PRICE[c.prod] && x.buy >= 2 && x.rev / x.buy < MIN_PRICE[c.prod] * 0.8;
+        h += '<tr><td class="nw">' + thd(d) + '</td><td><b>' + esc(c.who || '–') + '</b></td><td class="nw">' + esc(c.prod) + '<div class="ln-sub">' + esc(c.page) + '</div></td><td><div class="ln-cn" title="' + esc(c.n) + '">' + esc(c.n) + '</div></td>' +
+          '<td class="n">' + fmt(x.chat) + '</td><td class="n">' + fmt(x.clk) + '</td><td class="n">' + fmt(x.buy) + '</td><td class="n">' + (x.buy ? '฿' + fmt(x.s / x.buy) + (fk ? ' ⚠️' : '') : '–') + '</td><td class="n">' + (x.chat ? (x.buy / x.chat * 100).toFixed(1) + '%' : '–') + '</td><td class="n">฿' + fmt(x.rev) + '</td><td class="n">฿' + fmt(x.s) + '</td><td class="n"><span class="ln-r ' + (x.rev ? (x.s / x.rev <= 0.5 ? 'g' : x.s / x.rev <= 0.7 ? 'y' : 'r') : (x.s ? 'r' : '')) + '">' + (x.rev ? (x.s / x.rev * 100).toFixed(1) + '%' : '–') + '</span></td><td class="nw ln-acc' + (newAcc ? ' first' : '') + '">' + esc(c.acc) + '</td><td>' + (c.status === 'ACTIVE' ? '<span class="ln-st on">ใช้งาน</span>' : c.status ? '<span class="ln-st">ปิดแอด</span>' : '') + '</td><td class="n">' + esc(bn) + '</td></tr>';
+      });
+    });
+    h += '</tbody></table></div>' + (L.length > shown && shown >= S.show ? '<button class="ln-more" onclick="launchedV2.more()">แสดงเพิ่ม</button>' : '') + '</div>';
+    h += '<div class="ln-sub">%ค่า ADS = ค่า ADS ÷ ยอดขาย (Facebook) · สี: เขียว ≤ 50% · เหลือง ≤ 70% · แดงเกิน 70% · ยอดยิง = ยอดใหม่ที่กรอกในแดชบอร์ดวันนั้น · ⚠️ = ซื้ออาจไม่จริง</div></div>';
+    return h;
+  }
   function hit(x) { return x.roas >= 2 && x.a.buy >= 2; }
   function fake(x) { var mp = MIN_PRICE[x.c.prod]; return mp && x.a.buy >= 2 && x.a.rev / x.a.buy < mp * 0.8; }
   function tone(r, s) { if (!s) return ''; return r >= 2 ? 'g' : r >= 1.4 ? 'y' : 'r'; }
@@ -83,15 +133,18 @@
     var el = document.getElementById('lnInner'); if (!el) return;
     if (!window.fbDataMap || !Object.keys(window.fbDataMap).length) { el.innerHTML = '<div class="ln-wrap"><h1>สรุปแอดที่ยิง</h1><div class="ln-card">กำลังโหลดข้อมูล Facebook…</div></div>'; setTimeout(render, 1500); return; }
     var all = rows(), prods = [];
-    (window.FB_HIERARCHY || []).forEach(function (p) { if (prods.indexOf(p.product) < 0) prods.push(p.product); });
-    var pages = []; if (S.prod) (window.FB_HIERARCHY || []).forEach(function (p) { if (p.product === S.prod) (p.pages || []).forEach(function (pg) { if (pages.indexOf(pg.name) < 0) pages.push(pg.name); }); });
+    var mine = function (pg) { return !S.who || (S.who === '-' ? !pg.manager : (pg.manager || '') === S.who); };
+    (window.FB_HIERARCHY || []).forEach(function (p) { if ((p.pages || []).some(mine) && prods.indexOf(p.product) < 0) prods.push(p.product); });
+    var pages = []; (window.FB_HIERARCHY || []).forEach(function (p) { if (S.prod ? p.product !== S.prod : !S.who) return; (p.pages || []).forEach(function (pg) { if (mine(pg) && pages.indexOf(pg.name) < 0) pages.push(pg.name); }); });
     var h = '<div class="ln-wrap"><div class="ln-head"><div><h1>สรุปแอดที่ยิง</h1><div class="ln-sub">แคมเปญที่ยิงใหม่ตามวันที่ในชื่อแคมเปญ (เช่น "รุมยิง 25/11/69" = ยิงวันที่ 25/11/69) · คนยิง = ผู้ดูแลของเพจ · ยอดจาก Facebook ไม่ต้องคีย์เอง</div></div></div>';
+    h += '<div class="ln-chips ln-view">' + [['daily', 'รายวัน (แบบชีต)'], ['launch', 'แยกตามวันที่ยิง']].map(function (v) { return '<button class="' + (S.view === v[0] ? 'on' : '') + '" onclick="launchedV2.set(\'view\',\'' + v[0] + '\')">' + v[1] + '</button>'; }).join('') + '</div>';
     /* คน */
     h += '<div class="ln-chips">' + [['', 'ทุกคน']].concat(PEOPLE.map(function (p) { return [p, p]; })).concat([['-', 'ไม่ระบุ']]).map(function (p) { return '<button class="' + (S.who === p[0] ? 'on' : '') + '" onclick="launchedV2.set(\'who\',\'' + p[0] + '\')">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
     h += '<div class="ln-bar"><label>สินค้า<select onchange="launchedV2.set(\'prod\',this.value)"><option value="">ทุกสินค้า</option>' + prods.map(function (p) { return '<option' + (p === S.prod ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>' +
-      '<label>เพจ<select onchange="launchedV2.set(\'page\',this.value)"' + (S.prod ? '' : ' disabled') + '><option value="">ทุกเพจ</option>' + pages.map(function (p) { return '<option' + (p === S.page ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>' +
-      '<label>ยิงช่วง<select onchange="launchedV2.set(\'range\',this.value)">' + [['1', 'วันนี้'], ['3', '3 วัน'], ['7', '7 วัน'], ['14', '14 วัน'], ['30', '30 วัน'], ['month', 'เดือนนี้']].map(function (o) { return '<option value="' + o[0] + '"' + (S.range === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
-      '<label>นับผล<select onchange="launchedV2.set(\'mode\',this.value)"><option value="all"' + (S.mode === 'all' ? ' selected' : '') + '>ทั้งหมดถึงวันนี้</option><option value="3"' + (S.mode === '3' ? ' selected' : '') + '>3 วันแรกหลังยิง</option></select></label></div>';
+      '<label>เพจ<select onchange="launchedV2.set(\'page\',this.value)"' + (pages.length ? '' : ' disabled') + '><option value="">' + (S.who && S.who !== '-' ? 'ทุกเพจของ ' + esc(S.who) + ' (' + pages.length + ')' : 'ทุกเพจ') + '</option>' + pages.map(function (p) { return '<option' + (p === S.page ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>' +
+      '<label>' + (S.view === 'daily' ? 'ช่วงวันที่' : 'ยิงช่วง') + '<select onchange="launchedV2.set(\'range\',this.value)">' + rangeOpts() + '</select></label>' +
+      (S.view === 'daily' ? '' : '<label>นับผล<select onchange="launchedV2.set(\'mode\',this.value)"><option value="all"' + (S.mode === 'all' ? ' selected' : '') + '>ทั้งหมดถึงวันนี้</option><option value="3"' + (S.mode === '3' ? ' selected' : '') + '>3 วันแรกหลังยิง</option></select></label>') + '</div>';
+    if (S.view === 'daily') { el.innerHTML = renderDaily(h); return; }
     /* สรุปต่อคน */
     var by = {}; all.forEach(function (x) { var w = x.c.who || '-'; var b = by[w] || (by[w] = { n: 0, hit: 0, s: 0, rev: 0, buy: 0, chat: 0, active: 0 }); b.n++; if (hit(x)) b.hit++; if (x.c.status === 'ACTIVE') b.active++; b.s += x.a.s; b.rev += x.a.rev; b.buy += x.a.buy; b.chat += x.a.chat; });
     var whoList = PEOPLE.concat(['-']).filter(function (w) { return by[w] && (!S.who || S.who === w); });
@@ -112,8 +165,9 @@
     el.innerHTML = h;
   }
   window.launchedV2 = {
-    set: function (k, v) { S[k] = (k === 'who' && S.who === v && v) ? '' : v; if (k === 'prod') S.page = ''; S.show = 200; keep(); render(); },
+    set: function (k, v) { S[k] = (k === 'who' && S.who === v && v) ? '' : v; if (k === 'prod') S.page = ''; if (k === 'who') { S.prod = ''; S.page = ''; } S.show = 200; keep(); render(); },
     more: function () { S.show += 200; render(); },
+    fold: function (d) { S.fold[d] = !S.fold[d]; render(); },
     open: open
   };
   function open(el) {
@@ -148,6 +202,8 @@
     '.ln-cn{max-width:460px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln-sort{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}.ln-sort.on{color:#1877F2;text-decoration:underline}',
     '.ln-r{display:inline-block;border-radius:6px;padding:1px 6px;font-weight:700}.ln-r.g{background:#DCFCE7;color:#166534}.ln-r.y{background:#FEF3C7;color:#92400E}.ln-r.r{background:#FEE2E2;color:#991B1B}',
     '.ln-st{font-size:11.5px;border-radius:999px;padding:1px 8px;background:#F1F5F9;color:#64748B}.ln-st.on{background:#DCFCE7;color:#166534}',
+    '.ln-pg td{background:#F8FAFC;border-top:1px solid #CBD5E1}.ln-acc{color:#94A3B8}.ln-acc.first{color:#0F172A;font-weight:600}',
+    '.ln-day td{background:#EEF2FF;cursor:pointer;font-weight:600}.ln-view button.on{background:#0F172A;border-color:#0F172A}',
     '.ln-more{margin-top:10px;font-family:inherit;border:1px solid #1877F2;color:#1877F2;background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}',
     '@media(max-width:720px){.ln-wrap{padding:16px}}'
   ].join('\n');
