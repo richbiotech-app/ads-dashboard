@@ -1,5 +1,5 @@
 /* v2-topup.js — เติมเงินบัญชีโฆษณา · Claude 3 ธ.ค. 2569
-   ต้องเติม = ยอดใหม่รวมของบัญชี × 1.6 − ยอดคงเหลือ (บัญชีเติมเงิน) · ปัดขึ้นหลักร้อย · ไม่ติดลบ
+   ต้องเติม = (ยอดใหม่รวม − ใช้ไปแล้ววันนี้) + ยอดใหม่ × 0.6 (เผื่อถึงเช้าอีกวัน) − ยอดคงเหลือ · ปัดขึ้นหลักร้อย · ไม่ติดลบ (แก้ 3 ธ.ค.: ผู้ใช้ "ยอดที่ใช้ไปแล้ว ต้องใช้ให้จบด้วย")
    ยอดใหม่ต่อแคมเปญ: โน้ตวันนี้ "ยอดใหม่" (ปิด = 0) → ไม่มีใช้ "ยอดเก่า" → ไม่มีโน้ตแต่แคมเปญเปิดอยู่ ยังไม่ถึงวันสิ้นสุด และใช้เงินเมื่อวาน/วันนี้ ใช้ค่าแอดวันล่าสุด (ขั้นต่ำ 200)
    ยอดคงเหลือ: Graph API act?fields=funding_source_details ("Available balance (฿x)") · วงเงินใช้จ่ายที่เหลือ = spend_cap − amount_spent */
 (function () {
@@ -77,14 +77,14 @@
   }
   function rows() {
     return plans().filter(function (p) { return p.plan > 0; }).map(function (p) {
-      var b = S.bal[p.acc] || null, want = p.plan * MULT, need = null, note = '';
+      var b = S.bal[p.acc] || null, left = Math.max(0, p.plan - p.spToday), buf = p.plan * (MULT - 1), want = left + buf, need = null, note = '';
       if (b && !b.err) {
         if (b.pre && b.bal != null) need = Math.max(0, up100(want - b.bal));
         else if (!b.pre) note = 'ตัดบัตร/วงเงิน (ไม่ใช่บัญชีเติมเงิน)';
         if (b.capLeft != null && Math.abs(b.capLeft - (b.bal || 0)) > 1 && b.capLeft < want) note = (note ? note + ' · ' : '') + 'วงเงินใช้จ่ายเหลือ ฿' + fmt(b.capLeft) + ' ไม่พอ';
         if (b.st && b.st !== 1) note = (note ? note + ' · ' : '') + 'บัญชีสถานะ ' + b.st;
       }
-      return { p: p, b: b, want: want, need: need, note: note };
+      return { p: p, b: b, left: left, buf: buf, want: want, need: need, note: note };
     });
   }
   function render() {
@@ -94,7 +94,7 @@
     var F = R.filter(function (r) { return (!S.who || r.p.info.who === S.who) && (!S.prod || r.p.info.prod === S.prod) && (S.only !== 'need' || !S.at || r.need == null || r.need > 0 || r.note); });
     F.sort(function (a, b) { return (b.need || 0) - (a.need || 0) || b.p.plan - a.p.plan; });
     var totNeed = 0, totPlan = 0, cntNeed = 0; F.forEach(function (r) { totPlan += r.p.plan; if (r.need > 0) { totNeed += r.need; cntNeed++; } });
-    var h = '<div class="tu-wrap"><div><h1>เติมเงิน</h1><div class="tu-sub">ต้องเติม = ยอดใหม่รวมของบัญชี (จากที่แอดมินกรอกวันนี้ ' + today() + ') × ' + MULT + ' − ยอดคงเหลือในบัญชี · ปัดขึ้นหลักร้อย · ×1.6 เผื่อ Facebook ใช้เกินงบรายวันและให้แอดวิ่งถึงเช้าอีกวัน · แคมเปญที่ยังไม่กรอกแต่เปิดอยู่และใช้เงินเมื่อวาน/วันนี้ ใช้ค่าแอดวันล่าสุดแทน (ติดป้าย ~)</div></div>';
+    var h = '<div class="tu-wrap"><div><h1>เติมเงิน</h1><div class="tu-sub">ต้องเติม = (ยอดใหม่รวมวันนี้ ' + today() + ' − ที่ใช้ไปแล้ววันนี้) + เผื่อพรุ่งนี้ ' + Math.round((MULT - 1) * 100) + '% ของยอดใหม่ − ยอดคงเหลือ · ปัดขึ้นหลักร้อย · = ใช้วันนี้ให้จบ แล้ววิ่งต่อถึงเช้าอีกวัน (รวมเท่ากับ ×' + MULT + ' ของยอดใหม่) · แคมเปญที่ยังไม่กรอกแต่เปิดอยู่และใช้เงินเมื่อวาน/วันนี้ ใช้ค่าแอดวันล่าสุดแทน (ติดป้าย ~)</div></div>';
     h += '<div class="tu-chips"><button class="' + (!S.who ? 'on' : '') + '" onclick="topupV2.set(\'who\',\'\')">ทุกคน</button>' + PEOPLE.map(function (w) { return '<button class="' + (S.who === w ? 'on' : '') + '" onclick="topupV2.set(\'who\',\'' + w + '\')">' + w + '</button>'; }).join('') + '</div>';
     h += '<div class="tu-bar"><label>สินค้า<select onchange="topupV2.set(\'prod\',this.value)"><option value="">ทั้งหมด</option>' + Object.keys(prods).sort().map(function (p) { return '<option' + (S.prod === p ? ' selected' : '') + ' value="' + esc(p) + '">' + esc(p) + '</option>'; }).join('') + '</select></label>';
     h += '<label>แสดง<select onchange="topupV2.set(\'only\',this.value)"><option value="need"' + (S.only === 'need' ? ' selected' : '') + '>เฉพาะที่ต้องเติม</option><option value="all"' + (S.only === 'all' ? ' selected' : '') + '>ทุกบัญชีที่มีแผนวันนี้</option></select></label>';
@@ -103,13 +103,13 @@
     h += '</div>';
     h += '<div class="tu-cards"><div class="tu-card"><div class="tu-sub">ต้องเติมรวม</div><div class="tu-big">฿' + fmt(totNeed) + '</div><div class="tu-sub">' + cntNeed + ' บัญชี</div></div><div class="tu-card"><div class="tu-sub">ยอดใหม่รวม (แผนวันนี้)</div><div class="tu-big">฿' + fmt(totPlan) + '</div><div class="tu-sub">' + F.length + ' บัญชีที่แสดง</div></div></div>';
     if (!S.at && !S.busy) h += '<div class="tu-card tu-empty">กด "ดึงยอดคงเหลือจาก Facebook" เพื่อคำนวณยอดที่ต้องเติม</div>';
-    h += '<div class="tu-card"><div class="tu-tw"><table class="tu-tb"><thead><tr><th>บัญชี</th><th>สินค้า</th><th>เพจ</th><th>คนดูแล</th><th class="n">แคมเปญ</th><th class="n">ยอดใหม่รวม</th><th class="n">ควรมี (×' + MULT + ')</th><th class="n">คงเหลือ</th><th class="n">ต้องเติม</th><th class="n">ใช้วันนี้</th><th>หมายเหตุ</th></tr></thead><tbody>';
+    h += '<div class="tu-card"><div class="tu-tw"><table class="tu-tb"><thead><tr><th>บัญชี</th><th>สินค้า</th><th>เพจ</th><th>คนดูแล</th><th class="n">แคมเปญ</th><th class="n">ยอดใหม่รวม</th><th class="n">ใช้ไปแล้ววันนี้</th><th class="n">เหลือวันนี้</th><th class="n">เผื่อพรุ่งนี้</th><th class="n">ควรมีในบัญชี</th><th class="n">คงเหลือ</th><th class="n">ต้องเติม</th><th>หมายเหตุ</th></tr></thead><tbody>';
     F.forEach(function (r) {
       var b = r.b, bal = !b ? '…' : b.err ? '<span class="tu-bad" title="' + esc(b.err) + '">ดึงไม่ได้</span>' : (b.bal != null ? '฿' + fmt(b.bal) : '-');
       var nd = r.need == null ? '-' : r.need > 0 ? '<span class="tu-need">฿' + fmt(r.need) + '</span>' : '<span class="tu-ok">พอแล้ว</span>';
-      h += '<tr><td class="nw"><b>' + esc(r.p.info.dn || r.p.acc) + '</b></td><td class="nw">' + esc(r.p.info.prod) + '</td><td class="tu-pg">' + esc(r.p.info.page) + '</td><td>' + esc(r.p.info.who || '-') + '</td><td class="n">' + r.p.n + (r.p.est ? ' <span class="tu-sub" title="ยังไม่กรอก ใช้ค่าแอดวันล่าสุด">(~' + r.p.est + ')</span>' : '') + '</td><td class="n">฿' + fmt(r.p.plan) + '</td><td class="n">฿' + fmt(r.want) + '</td><td class="n">' + bal + '</td><td class="n">' + nd + '</td><td class="n">฿' + fmt(r.p.spToday) + '</td><td class="tu-note">' + esc(r.note) + '</td></tr>';
+      h += '<tr><td class="nw"><b>' + esc(r.p.info.dn || r.p.acc) + '</b></td><td class="nw">' + esc(r.p.info.prod) + '</td><td class="tu-pg">' + esc(r.p.info.page) + '</td><td>' + esc(r.p.info.who || '-') + '</td><td class="n">' + r.p.n + (r.p.est ? ' <span class="tu-sub" title="ยังไม่กรอก ใช้ค่าแอดวันล่าสุด">(~' + r.p.est + ')</span>' : '') + '</td><td class="n">฿' + fmt(r.p.plan) + '</td><td class="n">฿' + fmt(r.p.spToday) + '</td><td class="n">฿' + fmt(r.left) + '</td><td class="n">฿' + fmt(r.buf) + '</td><td class="n">฿' + fmt(r.want) + '</td><td class="n">' + bal + '</td><td class="n">' + nd + '</td><td class="tu-note">' + esc(r.note) + '</td></tr>';
     });
-    if (!F.length) h += '<tr><td colspan="11" class="tu-empty">ไม่มีบัญชีที่ต้องเติม</td></tr>';
+    if (!F.length) h += '<tr><td colspan="13" class="tu-empty">ไม่มีบัญชีที่ต้องเติม</td></tr>';
     h += '</tbody></table></div></div></div>';
     box.innerHTML = h;
   }
