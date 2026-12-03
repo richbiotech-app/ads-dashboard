@@ -93,6 +93,7 @@
     R.forEach(function (r) { if (!S.who || r.p.info.who === S.who) prods[r.p.info.prod] = 1; });
     var F = R.filter(function (r) { return (!S.who || r.p.info.who === S.who) && (!S.prod || r.p.info.prod === S.prod) && (S.only !== 'need' || !S.at || r.need == null || r.need > 0 || r.note); });
     F.sort(function (a, b) { return (b.need || 0) - (a.need || 0) || b.p.plan - a.p.plan; });
+    var okN = R.filter(function (r) { return (!S.who || r.p.info.who === S.who) && (!S.prod || r.p.info.prod === S.prod) && r.need === 0 && !r.note; }).length;
     var totNeed = 0, totPlan = 0, cntNeed = 0; F.forEach(function (r) { totPlan += r.p.plan; if (r.need > 0) { totNeed += r.need; cntNeed++; } });
     var h = '<div class="tu-wrap"><div><h1>เติมเงิน</h1><div class="tu-sub">ต้องเติม = (ยอดใหม่รวมวันนี้ ' + today() + ' − ที่ใช้ไปแล้ววันนี้) + เผื่อพรุ่งนี้ ' + Math.round((MULT - 1) * 100) + '% ของยอดใหม่ − ยอดคงเหลือ · ปัดขึ้นหลักร้อย · = ใช้วันนี้ให้จบ แล้ววิ่งต่อถึงเช้าอีกวัน (รวมเท่ากับ ×' + MULT + ' ของยอดใหม่) · แคมเปญที่ยังไม่กรอกแต่เปิดอยู่และใช้เงินเมื่อวาน/วันนี้ ใช้ค่าแอดวันล่าสุดแทน (ติดป้าย ~)</div></div>';
     h += '<div class="tu-chips"><button class="' + (!S.who ? 'on' : '') + '" onclick="topupV2.set(\'who\',\'\')">ทุกคน</button>' + PEOPLE.map(function (w) { return '<button class="' + (S.who === w ? 'on' : '') + '" onclick="topupV2.set(\'who\',\'' + w + '\')">' + w + '</button>'; }).join('') + '</div>';
@@ -101,7 +102,8 @@
     h += '<button class="tu-btn" onclick="topupV2.refresh()"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'กำลังดึงยอดคงเหลือ ' + S.prog + '/' + S.tot : (S.at ? '↻ ดึงยอดคงเหลือใหม่' : 'ดึงยอดคงเหลือจาก Facebook')) + '</button>';
     if (S.at) h += '<span class="tu-sub">ดึงล่าสุด ' + new Date(S.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.</span>';
     h += '</div>';
-    h += '<div class="tu-cards"><div class="tu-card"><div class="tu-sub">ต้องเติมรวม</div><div class="tu-big">฿' + fmt(totNeed) + '</div><div class="tu-sub">' + cntNeed + ' บัญชี</div></div><div class="tu-card"><div class="tu-sub">ยอดใหม่รวม (แผนวันนี้)</div><div class="tu-big">฿' + fmt(totPlan) + '</div><div class="tu-sub">' + F.length + ' บัญชีที่แสดง</div></div></div>';
+    h += '<div class="tu-cards"><div class="tu-card"><div class="tu-sub">ต้องเติมรวม</div><div class="tu-big">฿' + fmt(totNeed) + '</div><div class="tu-sub">' + cntNeed + ' บัญชี</div></div><div class="tu-card"><div class="tu-sub">ยอดใหม่รวม (บัญชีที่แสดง)</div><div class="tu-big">฿' + fmt(totPlan) + '</div><div class="tu-sub">' + F.length + ' บัญชีที่แสดง</div></div></div>';
+    if (S.at && S.only === 'need' && okN) h += '<div class="tu-card tu-ok2">✅ เงินพอแล้ว ' + okN + ' บัญชี' + (S.who ? ' ของ ' + esc(S.who) : '') + ' (ซ่อนไว้) · <a href="#" onclick="topupV2.set(\'only\',\'all\');return false">ดูทุกบัญชี</a></div>';
     if (!S.at && !S.busy) h += '<div class="tu-card tu-empty">กด "ดึงยอดคงเหลือจาก Facebook" เพื่อคำนวณยอดที่ต้องเติม</div>';
     h += '<div class="tu-card"><div class="tu-tw"><table class="tu-tb"><thead><tr><th>บัญชี</th><th>สินค้า</th><th>เพจ</th><th>คนดูแล</th><th class="n">แคมเปญ</th><th class="n">ยอดใหม่รวม</th><th class="n">ใช้ไปแล้ววันนี้</th><th class="n">เหลือวันนี้</th><th class="n">เผื่อพรุ่งนี้</th><th class="n">ควรมีในบัญชี</th><th class="n">คงเหลือ</th><th class="n">ต้องเติม</th><th>หมายเหตุ</th></tr></thead><tbody>';
     F.forEach(function (r) {
@@ -146,6 +148,7 @@
     '.tu-btn{font-family:inherit;font-size:13px;font-weight:600;border:0;background:#1877F2;color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}.tu-btn[disabled]{opacity:.6;cursor:wait}',
     '.tu-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.tu-card{background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:14px 16px}.tu-big{font-size:26px;font-weight:700}.tu-empty{color:#64748B;text-align:center}',
     '.tu-tw{overflow:auto;max-height:calc(100vh - 120px)}.tu-tb{width:100%;border-collapse:collapse;font-size:12.5px}.tu-tb thead th{position:sticky;top:0;z-index:3;background:#F8FAFC;box-shadow:inset 0 -1px 0 #E5E7EB;text-align:left;color:#64748B;font-weight:600;padding:6px 8px;white-space:nowrap}.tu-tb td{padding:6px 8px;border-bottom:1px solid #F1F5F9;vertical-align:top}.tu-tb .n{text-align:right;white-space:nowrap}.tu-tb .nw{white-space:nowrap}',
+    '.tu-ok2{color:#166534;background:#F0FDF4;border-color:#BBF7D0;font-weight:600}.tu-ok2 a{color:#1877F2}',
     '.tu-pg{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu-note{color:#92400E;font-size:12px}.tu-need{display:inline-block;background:#FEE2E2;color:#991B1B;font-weight:700;border-radius:6px;padding:1px 8px}.tu-ok{color:#166534;font-weight:600}.tu-bad{color:#991B1B}',
     '@media(max-width:720px){.tu-wrap{padding:16px}}'
   ].join('\n');
