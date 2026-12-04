@@ -166,5 +166,17 @@
         "TonkarNapatsdoln"
       ]
     }
+  },
+  "JUDO||JUDO กรอกแล้วพร้อมชน||อาทิตย์ หาดใหญ่": {
+    "reason": "disabled",
+    "ts": 1796369069683,
+    "meta": {
+      "product": "JUDO",
+      "page": "JUDO กรอกแล้วพร้อมชน",
+      "name": "อาทิตย์ หาดใหญ่",
+      "adAccounts": [
+        "ArthitHatyai"
+      ]
+    }
   }
 }
