@@ -56,6 +56,13 @@
     return { R: R, PG: PG, dates: Object.keys(dates).sort(), minD: minD, C: C };
   }
   // สินค้าที่คนนี้ดูแล (จำนวนเพจ)
+  /* 4 ธ.ค.: กดแถวในตาราง ใครดูแลสินค้าอะไร → แสดงชื่อเพจแยกตามสินค้า (รวมแถว ไม่ระบุ) */
+  function pgList(D, k) {
+    var P = D.PG[k] || {}, L = Object.keys(P).sort(function (a, b) { return P[b].length - P[a].length; });
+    if (!L.length) return '<span class="c2-dim">ไม่มีเพจ</span>';
+    return '<div class="mc-pgl">' + L.map(function (p) { return '<div><b>' + esc(p) + '</b> <small>' + P[p].length + ' เพจ</small><ul>' + P[p].map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</div>';
+  }
+  (function () { var s = document.createElement('style'); s.textContent = '.mc-tog{cursor:pointer}.mc-tog:hover{background:#F8FAFC}.mc-more{font-size:11.5px;color:#1877F2;font-weight:600;margin-left:4px;white-space:nowrap}.mc-more:after{content:" ▾"}.mc-tog.on .mc-more:after{content:" ▴"}.mc-pgrow td{background:#F8FAFC}.mc-pgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px 18px;padding:4px 0 8px}.mc-pgl b{font-size:13px}.mc-pgl small{color:#64748B}.mc-pgl ul{margin:4px 0 0;padding-left:18px;font-size:12.5px;color:#334155}.mc-pgl li{margin:2px 0}'; document.head.appendChild(s); })();
   function prodChips(D, k) {
     var P = D.PG[k] || {}, L = Object.keys(P);
     L.sort(function (a, b) { var sa = 0, sb = 0; Object.keys(((D.R[k] || {})[a]) || {}).forEach(function (d) { sa += D.R[k][a][d]; }); Object.keys(((D.R[k] || {})[b]) || {}).forEach(function (d) { sb += D.R[k][b][d]; }); return sb - sa || P[b].length - P[a].length; });
@@ -117,7 +124,7 @@
     }
     // ใครดูแลสินค้าอะไร (ด้านล่าง)
     h += '<div class="c2-card c2-pad"><div class="c2-h2row"><h2>ใครดูแลสินค้าอะไร</h2><span class="c2-note">ตัวเลข = จำนวนเพจ · ชี้ที่สินค้าเพื่อดูชื่อเพจ</span></div><table class="c2-t mc-who-t"><thead><tr><th>คนดูแล</th><th>สินค้าที่ดูแล</th><th class="r">เพจ</th></tr></thead><tbody>' +
-      mgrs.map(function (k) { var P = D.PG[k] || {}, n = 0; Object.keys(P).forEach(function (p) { n += P[p].length; }); return '<tr><td><button class="mc-who" style="--c:' + (COL[k] || '#94A3B8') + '" onclick="mcV2.set(\'who\',\'' + jsq(k) + '\')">' + esc(k) + '</button></td><td>' + prodChips(D, k) + '</td><td class="r">' + n + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      mgrs.map(function (k) { var P = D.PG[k] || {}, n = 0; Object.keys(P).forEach(function (p) { n += P[p].length; }); return '<tr><td><button class="mc-who" style="--c:' + (COL[k] || '#94A3B8') + '" onclick="mcV2.set(\'who\',\'' + jsq(k) + '\')">' + esc(k) + '</button></td><td class="mc-tog" title="กดเพื่อดูชื่อเพจ" onclick="var r=this.parentNode.nextElementSibling;r.hidden=!r.hidden;this.classList.toggle(\'on\')">' + prodChips(D, k) + ' <span class="mc-more">ดูชื่อเพจ</span></td><td class="r">' + n + '</td></tr><tr class="mc-pgrow" hidden><td></td><td colspan="2">' + pgList(D, k) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<div class="mc-foot"><details class="c2-card c2-pad"><summary><b>ตารางค่าคอม</b> <span class="c2-dim">(ยอดยิงแอดต่อสินค้าต่อวัน)</span></summary><table class="c2-t mc-tier"><thead><tr><th>ยอดยิงแอด</th><th class="r">ค่าคอม (บาท)</th></tr></thead><tbody>' + TIERS.slice().reverse().map(function (t) { return '<tr><td>&gt; ' + t[0].toLocaleString('en-US') + '</td><td class="r">' + t[1].toFixed(2) + '</td></tr>'; }).join('') + '</tbody></table><div class="c2-note">ไม่ถึง 15,000 = ไม่มีค่าคอม · รอบค่าคอม = วันที่ 26 เดือนก่อน ถึง 25 ของเดือน · คนดูแลอิงจากผู้ดูแลเพจปัจจุบัน · ยอดยิงเป็นค่าแอด Facebook (ไม่รวม VAT) อาจต่างจากที่ดูใน Ads Manager คนละเวลาเล็กน้อย</div></details>' +
       '<button class="ai2-btn" onclick="mcV2.csv()">ดาวน์โหลด CSV รอบ ' + mLabel(S.m) + '</button></div>';
     h += '</div>';
