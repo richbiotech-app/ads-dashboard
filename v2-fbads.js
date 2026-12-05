@@ -193,17 +193,28 @@
   /* 5 ธ.ค.: งบปัจจุบันจาก Facebook ใต้ค่าแอด (รวมงบชุดโฆษณา ABO + งบแคมเปญ CBO) · กดปรับงบแล้วดึงใหม่อัตโนมัติ */
   var BUD = {}, BUDAT = {}, _actIds = null;
   function actOf(acc) { if (!_actIds) { _actIds = {}; var html = document.documentElement.innerHTML, re = /\{\s*name\s*:\s*'([^']+)'\s*,\s*id\s*:\s*'(act_\d+)'/g, m; while ((m = re.exec(html))) { if (!_actIds[m[1]]) _actIds[m[1]] = m[2]; } } return _actIds[acc]; }
-  function budTxt(acc, cid) { var x = (BUD[acc] || {})[cid]; if (!x) return ''; if (x.d > 0) return 'งบ ' + baht(x.d / 100) + '/วัน'; if (x.l > 0) return 'งบ ' + baht(x.l / 100) + ' ตลอดชีพ'; return ''; }
-  function paintBud(acc) { if (acc !== S.acc) return; document.querySelectorAll('.v2-bud[data-cid]').forEach(function (el) { var tx = budTxt(acc, el.getAttribute('data-cid')); if (el.textContent !== tx) { el.textContent = tx; if (tx) { el.classList.remove('v2-bud-new'); void el.offsetWidth; el.classList.add('v2-bud-new'); } } }); }
+  /* งบตลอดชีพที่จบวันนี้ = ยอดสะสม → งบวันนี้ = งบตลอดชีพ − ค่าแอดก่อนวันนี้ (ตรงกับยอดใหม่ที่กรอก) */
+  function budTxt(acc, cid) {
+    var x = (BUD[acc] || {})[cid]; if (!x) return '';
+    if (x.d > 0) return 'งบ ' + baht(x.d / 100) + '/วัน';
+    if (!(x.l > 0)) return '';
+    var T = today(), endD = x.end ? String(x.end).slice(0, 10) : '';
+    if (endD === T) { var cm = (window.fbCampaignsMap || {})[acc] || {}, nm = ''; Object.keys(cm).some(function (n) { if (cm[n] && cm[n].id === cid) { nm = n; return true; } return false; }); var before = 0; (fbDataMap[acc] || []).forEach(function (r) { if (r.campaign === nm && r.date < T) before += +r.spend || 0; }); var left = Math.max(0, x.l / 100 - before); return 'งบวันนี้ ' + baht(left); }
+    return 'ตลอดชีพ ' + baht(x.l / 100) + (endD ? ' ถึง ' + (+endD.slice(8)) + '/' + (+endD.slice(5, 7)) : '');
+  }
+  function paintBud(acc) { if (acc !== S.acc) return; document.querySelectorAll('.v2-bud[data-cid]').forEach(function (el) { var tx = budTxt(acc, el.getAttribute('data-cid')); if (el.textContent !== tx) { el.textContent = tx; var bx = (BUD[acc] || {})[el.getAttribute('data-cid')]; el.title = bx ? ((bx.d > 0 ? 'งบรายวัน ' : 'งบตลอดชีพ (สะสม) ') + baht((bx.d || bx.l) / 100) + (bx.end ? ' · จบ ' + String(bx.end).slice(0, 10) : '') + ' · ดึงจาก Facebook') : ''; if (tx) { el.classList.remove('v2-bud-new'); void el.offsetWidth; el.classList.add('v2-bud-new'); } } }); }
   function loadBud(acc, force) {
     if (!acc || (!force && BUDAT[acc] && Date.now() - BUDAT[acc] < 120000)) { setTimeout(function () { paintBud(acc); }, 0); return; }
     BUDAT[acc] = Date.now(); var id = actOf(acc); if (!id || !window.FB_API) return;
     var tok = (window.FB_TOKENS && window.FB_TOKENS[acc]) || window.FB_TOKEN, q = '&limit=500&access_token=' + encodeURIComponent(tok);
     var J = function (p) { return fetch(window.FB_API + id + p + q).then(function (r) { return r.json(); }).catch(function () { return {}; }); };
-    Promise.all([J('/adsets?fields=campaign_id,daily_budget,lifetime_budget,effective_status'), J('/campaigns?fields=id,daily_budget,lifetime_budget')]).then(function (rs) {
+    Promise.all([J('/adsets?fields=campaign_id,daily_budget,lifetime_budget,effective_status,status,end_time'), J('/campaigns?fields=id,daily_budget,lifetime_budget,stop_time')]).then(function (rs) {
       if (rs[0].error && rs[1].error) return; var m = {};
-      (rs[1].data || []).forEach(function (c) { var d = +c.daily_budget || 0, l = +c.lifetime_budget || 0; if (d || l) m[c.id] = { d: d, l: l, cbo: true }; });
-      (rs[0].data || []).forEach(function (a) { if (/DELETED|ARCHIVED/.test(a.effective_status || '') || (m[a.campaign_id] && m[a.campaign_id].cbo)) return; var x = m[a.campaign_id] || (m[a.campaign_id] = { d: 0, l: 0 }); x.d += +a.daily_budget || 0; x.l += +a.lifetime_budget || 0; });
+      (rs[1].data || []).forEach(function (c) { var d = +c.daily_budget || 0, l = +c.lifetime_budget || 0; if (d || l) m[c.id] = { d: d, l: l, cbo: true, end: c.stop_time || '' }; });
+      /* นับเฉพาะชุดโฆษณาที่เปิดอยู่และยังไม่จบ (lifetime ชุดเก่าที่จบแล้วไม่นับ) · ถ้าไม่มีเลย ใช้ชุดที่จบล่าสุด */
+      var now = Date.now(), by = {};
+      (rs[0].data || []).forEach(function (a) { if (/DELETED|ARCHIVED/.test(a.effective_status || '') || (m[a.campaign_id] && m[a.campaign_id].cbo)) return; (by[a.campaign_id] = by[a.campaign_id] || []).push(a); });
+      Object.keys(by).forEach(function (cid) { var L = by[cid], live = L.filter(function (a) { return a.status === 'ACTIVE' && (!a.end_time || Date.parse(a.end_time) > now); }); if (!live.length) { var last = L.slice().sort(function (p, q) { return (Date.parse(q.end_time) || 0) - (Date.parse(p.end_time) || 0); })[0]; live = last ? [last] : []; } var x = { d: 0, l: 0, end: '' }; live.forEach(function (a) { x.d += +a.daily_budget || 0; x.l += +a.lifetime_budget || 0; if (a.end_time && a.end_time > x.end) x.end = a.end_time; }); m[cid] = x; });
       BUD[acc] = m; paintBud(acc);
     });
   }
