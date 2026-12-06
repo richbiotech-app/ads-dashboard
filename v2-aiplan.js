@@ -1,12 +1,13 @@
 /* v2-aiplan.js — แผนงบอัตโนมัติในหน้า "AI วิเคราะห์ Ads" · Claude 1 ธ.ค. 2569
    - เลือกคนวิเคราะห์ → สินค้า → เพจ แล้วระบบเสนอยอดเก่า/ยอดใหม่ (เพิ่ม/ลด/คง/ปิด) ตามกติกาที่ใช้กรอกเจ้าขุน/Dragon Blood
    - เรียนรู้ทุกวัน: ย้อนดูยอดที่ทีมกรอกจริงใน Facebook Ads 14 วันล่าสุด (daily-notes) แล้วปรับค่ากติกาให้ตรงกับที่คนวิเคราะห์ตัดสินใจมากที่สุด (แยกรายสินค้า)
-   - กรอกได้เฉพาะตัวที่ยังไม่มีโน้ตของวันนั้น (ไม่ทับที่แอดมินกรอก) */
+   - กรอกได้เฉพาะตัวที่ยังไม่มีโน้ตของวันนั้น (ไม่ทับที่แอดมินกรอก)
+   - v6 (6 ธ.ค.): เรียนรู้เฉพาะยอดที่แอดมินกรอก/แก้เอง — ทุกครั้งที่ AI กรอก จะบันทึกค่าที่ AI ใส่ลง ai-fills.json · ตอนเรียนรู้ ตัวที่ AI กรอกแล้วไม่มีใครแก้ = ไม่นับ · แอดมินแก้จาก AI = นับ ×3 · แอดมินกรอกเอง = นับ ×1 */
 (function () {
   if (window.aiPlanV2) return;
   var DEF = { up: 1.2, gR3: 1.75, gCpa: 210, cR: 1.0, c200: 1.5, midR: 1.5 };
   var GRID = { up: [1.2, 1.35, 1.5, 2], gR3: [1.5, 1.75, 2.0], gCpa: [180, 210, 250], cR: [0.8, 1.0, 1.2], c200: [1.2, 1.5, 1.8], midR: [1.2, 1.5] };
-  var S = { who: '', prod: '', pages: null, day: 0, targets: null, learn: {}, rows: null, edits: {}, busy: false, msg: '', open: true };
+  var S = { who: '', prod: '', pages: null, day: 0, targets: null, learn: {}, rows: null, edits: {}, busy: false, msg: '', open: true, aiLog: null };
   try { var sv = JSON.parse(localStorage.getItem('aipPrefs') || '{}'); if (sv.prod) S.prod = sv.prod; if (sv.who) S.who = sv.who; if (sv.open === false) S.open = false; } catch (e) {}
   function savePrefs() { try { localStorage.setItem('aipPrefs', JSON.stringify({ prod: S.prod, who: S.who, open: S.open })); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -24,6 +25,25 @@
   function targetAds(prod) { var it = ((S.targets || {}).items || []).filter(function (i) { return i.product === prod; })[0]; return it ? +it.ads : 0; }
   function loadTargets() { var m = today().slice(0, 7); fetch('monthly-targets.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) { S.targets = (j.months || {})[m] || null; render(); }).catch(function () {}); }
   /* รวมข้อมูลรายแคมเปญของสินค้า: {a, n, page, first, d:{date:[spend,rev,pur]}} */
+  /* ── บันทึกค่าที่ AI กรอก (ai-fills.json: { D: { ชื่อแคมเปญ: ยอดใหม่ } }) เพื่อแยกว่าตัวไหนแอดมินกรอก/แก้เอง ── */
+  function loadAiLog() { fetch('https://raw.githubusercontent.com/richbiotech-app/ads-dashboard/main/ai-fills.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { S.aiLog = (j && j.days) || {}; S.learn = {}; if (S.prod && S.rows) { try { learn(S.prod); build(); } catch (e) {} render(); } }); }
+  async function pushAiLog(D, map) {
+    var keys = Object.keys(map); if (!keys.length) return;
+    S.aiLog = S.aiLog || {}; S.aiLog[D] = S.aiLog[D] || {}; keys.forEach(function (k) { S.aiLog[D][k] = map[k]; });
+    var pat = localStorage.getItem('_ghPAT') || (window._nw || []).join(''), url = 'https://api.github.com/repos/richbiotech-app/ads-dashboard/contents/ai-fills.json';
+    for (var n = 0; n < 4; n++) {
+      try {
+        var meta = await fetch(url + '?ref=main&t=' + Date.now(), { headers: { Authorization: 'token ' + pat }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+        var j = { days: {} }; if (meta && meta.content) j = JSON.parse(decodeURIComponent(escape(atob(meta.content.replace(/\s/g, ''))))); j.days = j.days || {};
+        var cut = addD(today(), -45); Object.keys(j.days).forEach(function (d) { if (d < cut) delete j.days[d]; });
+        j.days[D] = j.days[D] || {}; keys.forEach(function (k) { j.days[D][k] = map[k]; }); j.updated = new Date().toISOString();
+        var body = { message: 'ai-fills ' + D + ' · ' + keys.length + ' · ' + (sessionStorage.getItem('rb_username') || ''), content: btoa(unescape(encodeURIComponent(JSON.stringify(j)))) }; if (meta && meta.sha) body.sha = meta.sha;
+        var r = await fetch(url, { method: 'PUT', headers: { Authorization: 'token ' + pat, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (r.ok) return; if (r.status !== 409 && r.status !== 422) return;
+      } catch (e) { }
+      await sleep(1500);
+    }
+  }
   function campaigns(prod) {
     var A = accInfo(), C = {};
     Object.keys(window.fbDataMap || {}).forEach(function (a) {
@@ -88,16 +108,18 @@
         var c = cs[0], m = metrics(c, D); if (!(m.d7[0] > 0)) return;
         var ln = lastNew(name, D), old = +v.old || +ln || 200, closedRun = ln === 'ปิด';
         if (!(old > 0)) return;
-        out.push({ c: c, m: m, old: old, closedRun: closedRun, nv: nv, k: cls(old, nv) });
+        var ai = ((S.aiLog || {})[D] || {})[name], src = ai == null ? 'admin' : String(ai) === String(v.new) ? 'ai' : 'fix';
+        if (src === 'ai') { out.skip = (out.skip || 0) + 1; return; }
+        out.push({ c: c, m: m, old: old, closedRun: closedRun, nv: nv, k: cls(old, nv), w: src === 'fix' ? 3 : 1, src: src, D: D, ai: ai, n: name });
       });
     });
     return out;
   }
-  function score(set, P, over) { var hit = 0, near = 0; set.forEach(function (x) { var r = decide(x.c, x.m, x.old, x.closedRun, P, over), k = cls(x.old, r.nw); if (k === x.k) { hit++; if (k === 'U' && Math.abs(r.nw - x.nv) / x.old < 0.25) near++; } }); return { hit: hit, near: near, s: hit + near * 0.5 }; }
+  function score(set, P, over) { var hit = 0, near = 0, wh = 0, wt = 0; set.forEach(function (x) { var w = x.w || 1, r = decide(x.c, x.m, x.old, x.closedRun, P, over), k = cls(x.old, r.nw); wt += w; if (k === x.k) { hit++; wh += w; if (k === 'U' && Math.abs(r.nw - x.nv) / x.old < 0.25) near += w; } }); return { hit: hit, near: near, wh: wh, wt: wt, s: wh + near * 0.5 }; }
   function learn(prod) {
     var key = prod + '|' + today(), cached = null;
     try { cached = JSON.parse(localStorage.getItem('aipLearn') || '{}')[key]; } catch (e) {}
-    if (cached && cached.v === 2) { S.learn[prod] = cached; return cached; }
+    if (cached && cached.v === 3 && S.aiLog && cached.ai === Object.keys(S.aiLog).length) { S.learn[prod] = cached; return cached; }
     var set = trainSet(prod), base = score(set, DEF), best = { P: DEF, sc: base };
     if (set.length >= 15) {
       GRID.up.forEach(function (up) { GRID.gR3.forEach(function (gR3) { GRID.gCpa.forEach(function (gCpa) { GRID.cR.forEach(function (cR) { GRID.c200.forEach(function (c200) { GRID.midR.forEach(function (midR) {
@@ -105,8 +127,9 @@
         if (sc.s > best.sc.s + 0.01) best = { P: P, sc: sc };
       }); }); }); }); }); });
     }
-    var kc = { U: 0, D: 0, K: 0, X: 0 }; set.forEach(function (x) { kc[x.k]++; });
-    var res = { v: 2, n: set.length, P: best.P, acc: set.length ? best.sc.hit / set.length : 0, base: set.length ? base.hit / set.length : 0, kc: kc };
+    var kc = { U: 0, D: 0, K: 0, X: 0 }, nFix = 0, fixes = []; set.forEach(function (x) { kc[x.k]++; if (x.src === 'fix') { nFix++; fixes.push({ D: x.D, n: x.n, ai: x.ai, v: x.nv }); } });
+    fixes.sort(function (a, b) { return a.D < b.D ? 1 : -1; });
+    var res = { v: 3, ai: S.aiLog ? Object.keys(S.aiLog).length : -1, n: set.length, nFix: nFix, nAdmin: set.length - nFix, skip: set.skip || 0, fixes: fixes.slice(0, 12), P: best.P, acc: best.sc.wt ? best.sc.wh / best.sc.wt : 0, base: base.wt ? base.wh / base.wt : 0, kc: kc };
     S.learn[prod] = res;
     try { var all = JSON.parse(localStorage.getItem('aipLearn') || '{}'); Object.keys(all).forEach(function (k) { if (k.split('|')[1] !== today()) delete all[k]; }); all[key] = res; localStorage.setItem('aipLearn', JSON.stringify(all)); } catch (e) {}
     return res;
@@ -149,6 +172,7 @@
     var miss = rows.filter(function (r) { var v = (notes()[D] || {})[r.c.n]; return !(v && String(v.new) === String(finalNew(r))); });
     for (var j = 0; j < miss.length; j++) { try { await put(miss[j]); } catch (e) {} }
     window.fbAccount = prevA; window._fbNotesSkipCheck = prevC;
+    var lgm = {}; rows.forEach(function (r) { lgm[r.c.n] = String(finalNew(r)); }); await pushAiLog(D, lgm);
     try { var lg = JSON.parse(localStorage.getItem('aipFillLog') || '[]'); lg.push({ t: Date.now(), prod: S.prod, D: D, n: rows.length }); localStorage.setItem('aipFillLog', JSON.stringify(lg.slice(-60))); } catch (e) {}
     S.busy = false; S.msg = 'กรอกแล้ว ' + rows.length + ' แคมเปญ' + (fail ? ' · ไม่สำเร็จ ' + fail + ' (ลองกดอีกครั้ง)' : '') + ' · พรุ่งนี้ระบบจะเทียบกับที่คนวิเคราะห์แก้ แล้วเรียนรู้ต่อ';
     build(); render();
@@ -159,17 +183,18 @@
   var WHO_C = { 'ปาย': '#2563EB', 'พิม': '#0EA5E9', 'มอส': '#6366F1', 'บุ๋มบิ๋ม': '#14B8A6' };
   function render() {
     var host = document.getElementById('aipPanel'); if (!host) return;
-    var h = '<div class="aip-head"><div><b>แผนงบอัตโนมัติ</b> <span class="aip-sub">เลือกสินค้า/เพจ → ระบบเสนอยอดเก่า/ยอดใหม่ ตามกติกาทีม · เรียนรู้จากที่คนวิเคราะห์กรอกในหน้า Facebook Ads ทุกวัน</span></div><button class="aip-x" onclick="aiPlanV2.toggle()">' + (S.open ? 'ซ่อน' : 'เปิด') + '</button></div>';
+    var h = '<div class="aip-head"><div><b>แผนงบอัตโนมัติ</b> <span class="aip-sub">เลือกสินค้า/เพจ → ระบบเสนอยอดเก่า/ยอดใหม่ ตามกติกาทีม · เรียนรู้จากยอดที่แอดมินกรอก/แก้เองในหน้า Facebook Ads ทุกวัน</span></div><button class="aip-x" onclick="aiPlanV2.toggle()">' + (S.open ? 'ซ่อน' : 'เปิด') + '</button></div>';
     if (!S.open) { host.innerHTML = h; return; }
     var whos = ['ปาย', 'พิม', 'มอส', 'บุ๋มบิ๋ม'], prods = products().filter(function (p) { return !S.who || whoOf(p) === S.who; });
     h += '<div class="aip-row">' + chip(!S.who, 'ทุกคน', "aiPlanV2.who('')") + whos.map(function (w) { return chip(S.who === w, w, "aiPlanV2.who('" + w + "')", WHO_C[w]); }).join('') + '</div>';
     h += '<div class="aip-row">' + prods.map(function (p) { return chip(S.prod === p, p, "aiPlanV2.prod('" + esc(p).replace(/'/g, '') + "')"); }).join('') + '</div>';
     if (!S.prod) { host.innerHTML = h + '<div class="aip-empty">เลือกสินค้าเพื่อดูแผนงบ</div>'; return; }
-    if (S.rows === null) { host.innerHTML = h + '<div class="aip-empty">กำลังวิเคราะห์และเรียนรู้จากโน้ต 14 วัน…</div>'; return; }
+    if (S.rows === null) { host.innerHTML = h + '<div class="aip-empty">กำลังวิเคราะห์และเรียนรู้จากยอดที่แอดมินกรอก 14 วัน…</div>'; return; }
     var pages = []; S.rows.forEach(function (r) { if (pages.indexOf(r.c.page) < 0) pages.push(r.c.page); });
     h += '<div class="aip-row"><span class="aip-lbl">เพจ</span>' + chip(!S.pages, 'ทุกเพจ', 'aiPlanV2.allPages()') + pages.map(function (pg, i) { return chip(S.pages && S.pages[pg] !== false, pg, 'aiPlanV2.page(' + i + ')'); }).join('') + '</div>';
     var L = S.learn[S.prod] || {}, P = L.P || DEF, ta = targetAds(S.prod);
-    h += '<div class="aip-learn"><b>เรียนรู้แล้ว:</b> ' + (L.n ? L.n + ' การตัดสินใจของทีม (14 วัน · เพิ่ม ' + L.kc.U + ' · ลด ' + L.kc.D + ' · คง ' + L.kc.K + ' · ปิด ' + L.kc.X + ') · ตรงกับทีม <b>' + Math.round(L.acc * 100) + '%</b>' + (L.acc > L.base ? ' (กติกาเริ่มต้น ' + Math.round(L.base * 100) + '%)' : '') : 'ยังมีโน้ตไม่พอ ใช้กติกาเริ่มต้น') +
+    h += '<div class="aip-learn"><b>เรียนรู้แล้ว:</b> ' + (!S.aiLog ? 'กำลังโหลดประวัติที่ AI กรอก…' : L.n ? 'ยอดที่แอดมินตัดสินใจเอง ' + L.n + ' ตัว (14 วัน · <b>แอดมินแก้จาก AI ' + L.nFix + '</b> นับ ×3 · แอดมินกรอกเอง ' + L.nAdmin + ' · ไม่นับที่ AI กรอกแล้วไม่มีคนแก้ ' + L.skip + ') · เพิ่ม ' + L.kc.U + ' · ลด ' + L.kc.D + ' · คง ' + L.kc.K + ' · ปิด ' + L.kc.X + ' · ตรงกับแอดมิน <b>' + Math.round(L.acc * 100) + '%</b>' + (L.acc > L.base ? ' (กติกาเริ่มต้น ' + Math.round(L.base * 100) + '%)' : '') : 'ยังไม่มียอดที่แอดมินกรอก/แก้เองพอ ใช้กติกาเริ่มต้น' + (L.skip ? ' (AI กรอก ' + L.skip + ' ตัวที่ยังไม่มีคนแก้)' : '')) +
+      (L.fixes && L.fixes.length ? '<details style="margin-top:4px"><summary class="aip-sub" style="cursor:pointer">ที่แอดมินแก้จาก AI ล่าสุด (' + L.nFix + ')</summary>' + L.fixes.map(function (f) { return '<div class="aip-sub">' + esc(f.D.slice(5)) + ' · ' + esc(String(f.n).slice(0, 40)) + ' · AI ' + esc(f.ai) + ' → แอดมิน <b>' + esc(f.v) + '</b></div>'; }).join('') + '</details>' : '') +
       '<br><span class="aip-sub">ค่าที่ใช้: ตัวดี = ROAS 3 วัน ≥ ' + P.gR3 + ' และ ฿/ซื้อ ≤ ' + P.gCpa + ' → เพิ่ม ×' + P.up + ' · ปิดเมื่อ ROAS 3/7 วัน < ' + P.cR + ' · งบ 200 ปิดเมื่อ ROAS 3 วัน < ' + P.c200 + ' · ลดทีละขั้นเมื่อ ROAS < ' + P.midR + '</span>' +
       (ta ? '<br><span class="aip-sub">%ADS (FB 3 วัน) ≈ ' + Math.round(S.fbAds) + '% · เป้า ≤ ' + ta + '%' + (S.over ? ' → <b style="color:#B91C1C">เกินเป้า</b> เพิ่มงบแค่ ×1.2 และตัดตัวใหญ่ที่อ่อน' : '') + ' (ยอดขาย FB อาจต่ำกว่าหลังบ้าน)</span>' : '') + '</div>';
     var vis = S.rows.filter(function (r) { return pageOn(r.c.page); }), so = 0, sn = 0, cnt = { U: 0, D: 0, K: 0, X: 0 }, todo = 0;
@@ -211,13 +236,14 @@
           if (onProg) onProg(i + 1, rows.length);
         }
       } finally { window.fbAccount = prevA; window._fbNotesSkipCheck = prevC; S.busy = false; }
+      var lgm = {}; rows.forEach(function (r) { lgm[r.c.n] = String(finalNew(r)); }); try { await pushAiLog(D, lgm); } catch (e) {}
       return { done: done, fail: fail, so: so, sn: sn };
     },
     allPages: function () { S.pages = null; render(); },
     page: function (i) { var pages = []; (S.rows || []).forEach(function (r) { if (pages.indexOf(r.c.page) < 0) pages.push(r.c.page); }); var pg = pages[i]; if (!S.pages) { S.pages = {}; pages.forEach(function (x) { S.pages[x] = false; }); } S.pages[pg] = S.pages[pg] === false; if (pages.every(function (x) { return S.pages[x] !== false; })) S.pages = null; render(); },
     day: function (d) { S.day = d; refresh(); },
     edit: function (i, v) { var rr = (S.rows || [])[i]; if (!rr) return; var k = rr.c.a + '|' + rr.c.n; v = String(v).trim(); S.edits[k] = /ปิด/.test(v) ? 'ปิด' : R100(+v.replace(/[^\d]/g, '') || 200); render(); },
-    fill: fill, toggle: function () { S.open = !S.open; savePrefs(); render(); }, _learn: learn, _S: S
+    fill: fill, _pushAiLog: pushAiLog, _reloadAiLog: loadAiLog, toggle: function () { S.open = !S.open; savePrefs(); render(); }, _learn: learn, _S: S
   };
   /* ใส่แผงไว้บนสุดของหน้า AI วิเคราะห์ Ads (หน้านี้วาดใหม่เมื่อเปิด → เช็คทุก 1 วิ) */
   function mount() {
@@ -225,6 +251,7 @@
     var host = document.getElementById('aipPanel');
     if (!host || host.parentNode !== v) { host = document.createElement('div'); host.id = 'aipPanel'; host.className = 'aip'; v.insertBefore(host, v.firstElementChild); if (!S.targets) loadTargets(); if (S.prod && S.rows === null) refresh(); else render(); }
   }
+  loadAiLog();
   setInterval(mount, 1000);
   if (S.prod) S.rows = null;
   var css = document.createElement('style');
