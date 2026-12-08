@@ -194,7 +194,7 @@
       h += '<div class="c2-scroll"><table class="c2-t ai2-t"><thead><tr><th>เกรด</th><th>แคมเปญ</th><th>สินค้า · เพจ · ผู้ดูแล</th><th>ช่วงที่ดู (วันที่ 1–5)</th><th class="r">ค่าแอด 5 วัน</th><th class="r">คนทัก 5 วัน</th><th class="r">ต้นทุน/ทัก</th><th>เกณฑ์ที่ผ่าน</th><th class="r">ค่าคอม</th></tr></thead><tbody>';
       chat.forEach(function (x, xi) {
         var c = x.c, g = x.grade;
-        h += '<tr><td>' + (g ? gtag(g[0]) : '') + (x.done ? '' : '<span class="ai2-tag none">วันที่ ' + x.n + '/5</span>') + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'chat\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'chat\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
+        h += '<tr><td>' + (g ? gtag(g[0]) : '') + (x.done ? '' : '<span class="ai2-tag none">วันที่ ' + x.n + '/5</span>') + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'chat\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'chat\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + stTag(c) + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
           '<td><b>' + esc(c.prod) + '</b><div class="c2-dim ai2-sm">' + esc(c.page) + '</div><span class="ag-mgt' + (c.mgr === 'ไม่ระบุ' ? ' none' : '') + '">' + esc(c.mgr) + '</span></td><td class="ai2-nw">' + dl(c.first) + ' – ' + dl(x.end) + '</td>' +
           '<td class="r">' + B(x.s) + '</td><td class="r">' + I(x.ch) + '</td><td class="r"><b>' + B(x.cpc) + '</b></td>' +
           '<td class="ai2-sm">' + (g ? esc(x.rule.name) + ': ≤ ฿' + g[1] + ' · ≥ ' + g[2] + ' คน' : '<span class="c2-dim">' + (x.done ? 'ไม่ผ่าน' : 'ยังไม่ครบ 5 วัน · คนทักยังไม่ถึงขั้นต่ำ') + '</span>') + '</td>' +
@@ -208,7 +208,7 @@
       h += '<div class="c2-scroll"><table class="c2-t ai2-t"><thead><tr><th>เกรด</th><th>แคมเปญ</th><th>สินค้า · เพจ · ผู้ดูแล</th><th>3 วันที่ผ่าน</th><th class="r">งบต่ำสุด/วัน</th><th class="r">ค่าแอด 3 วัน</th><th class="r">ยอดขาย 3 วัน</th><th class="r">ROAS</th><th class="r">ค่าคอม</th></tr></thead><tbody>';
       roas.forEach(function (x, xi) {
         var c = x.c, b = x.b;
-        h += '<tr><td>' + gtag(b.grade[0]) + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'roas\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'roas\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
+        h += '<tr><td>' + gtag(b.grade[0]) + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'roas\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'roas\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + stTag(c) + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
           '<td><b>' + esc(c.prod) + '</b><div class="c2-dim ai2-sm">' + esc(c.page) + '</div><span class="ag-mgt' + (c.mgr === 'ไม่ระบุ' ? ' none' : '') + '">' + esc(c.mgr) + '</span></td><td class="ai2-nw">' + dl(b.from) + ' – ' + dl(addD(b.from, 2)) + '</td>' +
           '<td class="r">' + B(b.minS) + '</td><td class="r">' + B(b.s) + '</td><td class="r">' + B(b.v) + '</td><td class="r"><span class="c2-pill g">' + b.ro.toFixed(2) + '</span></td><td class="r"><b class="c2-good">' + B(b.grade[3]) + '</b></td></tr>';
       });
@@ -263,6 +263,44 @@
   }
   function closeClip() { var ov = document.getElementById('agClip'); if (ov) { ov.style.display = 'none'; ov.innerHTML = ''; } }
   var qT;
+  /* 8 ธ.ค.: สถานะแคมเปญจาก Facebook (ใช้งาน / ปิดอยู่ / จบแล้ว / โฆษณาถูกปฏิเสธ / มีปัญหา / ถูกลบ / บัญชีถูกปิด) · ดึงทีละบัญชี เก็บไว้ 10 นาที */
+  var STA = {}, STQ = [], STBUSY = false, STT = null;
+  function stTag(c) {
+    var a = STA[c.acc];
+    if (!a || Date.now() - a.at > 600000) { if (!a || !a.busy) { if (STQ.indexOf(c.acc) < 0) STQ.push(c.acc); clearTimeout(STT); STT = setTimeout(stRun, 50); } return a && a.m ? stBadge(a, c.name) : '<span class="ag-st ld">กำลังเช็กสถานะ…</span>'; }
+    return stBadge(a, c.name);
+  }
+  function stBadge(a, name) {
+    var T = function (cls, t, tip) { return '<span class="ag-st ' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + t + '</span>'; };
+    if (a.err) return T('ld', 'เช็กสถานะไม่ได้', a.err);
+    if (a.disabled) return T('r', 'บัญชีถูกปิด', 'บัญชีโฆษณานี้ถูก Facebook ปิด');
+    var x = a.m[name]; if (!x) return T('gr', 'ไม่พบ / ถูกลบ');
+    if (x.rej) return T('r', 'โฆษณาถูกปฏิเสธ' + (x.rej > 1 ? ' ' + x.rej : ''), 'มีโฆษณาในแคมเปญที่ไม่ผ่านการตรวจ ' + x.rej + ' ตัว');
+    var st = x.st || '';
+    if (st === 'DELETED' || st === 'ARCHIVED') return T('gr', 'ถูกลบ');
+    if (st === 'WITH_ISSUES') return T('o', 'มีปัญหา');
+    if (st === 'IN_PROCESS' || st === 'PENDING_REVIEW') return T('o', 'กำลังตรวจ');
+    if (/PAUSED/.test(st)) return T('gr', 'ปิดอยู่');
+    if (st === 'ACTIVE') { if (x.stop && Date.parse(x.stop) < Date.now()) return T('gr', 'จบแล้ว', 'สิ้นสุด ' + String(x.stop).slice(0, 10)); return T('g', 'ใช้งาน'); }
+    return T('gr', st || '–');
+  }
+  async function stOne(acc) {
+    var mm = (window.FB_ACCOUNTS_META || []).filter(function (m) { return m.name === acc; })[0], tok = (window.FB_TOKENS || {})[acc] || window.FB_TOKEN, o = { at: Date.now(), m: {} };
+    if (!mm) { o.err = 'ไม่พบเลขบัญชี'; STA[acc] = o; return; }
+    var get = function (p) { return fetch(FB_API + p + (p.indexOf('?') >= 0 ? '&' : '?') + 'access_token=' + encodeURIComponent(tok)).then(function (r) { return r.json(); }); };
+    try {
+      var ac = await get(mm.id + '?fields=account_status'); if (ac && ac.account_status && ac.account_status !== 1) o.disabled = true;
+      var byId = {}, after = '', n = 0;
+      do { var j = await get(mm.id + '/campaigns?fields=name,effective_status,stop_time&limit=500' + (after ? '&after=' + encodeURIComponent(after) : '')); if (j.error) throw new Error(j.error.message); (j.data || []).forEach(function (c) { var p = o.m[c.name]; var v = { id: c.id, st: c.effective_status, stop: c.stop_time, rej: 0 }; if (!p || p.st !== 'ACTIVE') o.m[c.name] = v; byId[c.id] = c.name; }); after = j.paging && j.paging.next && j.paging.cursors ? j.paging.cursors.after : ''; } while (after && ++n < 6);
+      var ad = await get(mm.id + '/ads?fields=campaign_id&effective_status=' + encodeURIComponent('["DISAPPROVED"]') + '&limit=500');
+      (ad.data || []).forEach(function (a) { var nm = byId[a.campaign_id]; if (nm && o.m[nm]) o.m[nm].rej++; });
+    } catch (e) { o.err = String(e.message || e).slice(0, 120); }
+    STA[acc] = o;
+  }
+  async function stRun() {
+    if (STBUSY) return; STBUSY = true;
+    try { while (STQ.length) { var batch = STQ.splice(0, 4); batch.forEach(function (a) { STA[a] = Object.assign(STA[a] || {}, { busy: true, at: STA[a] ? STA[a].at || 0 : 0 }); }); await Promise.all(batch.map(stOne)); var v = document.getElementById('angelView'); if (v && v.style.display !== 'none') render(); } } finally { STBUSY = false; }
+  }
   /* 8 ธ.ค.: กดชื่อแคมเปญ → ไปหน้าบัญชีใน Facebook Ads แล้วเปิดรายละเอียดแคมเปญนั้น */
   function go(tab, i) { var L = window._angelLast; var x = L && L[tab] && L[tab][i]; if (!x) return; var c = x.c; if (window.fbV2 && fbV2.goCamp) fbV2.goCamp(c.acc, c.name, c.id); else clip(tab, i); }
   window.angelV2 = { go: go,
@@ -288,7 +326,7 @@
       '#angelView .ag-mg{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}#angelView .ag-mgl{align-self:center;font-size:13px;color:#64748B;margin-right:4px}#angelView .ag-mg button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid #E5E7EB!important;background:#fff!important;border-radius:10px!important;padding:7px 12px!important;cursor:pointer;font:inherit!important;color:#0F172A!important;min-width:92px;text-align:left}#angelView .ag-mg button b{font-size:13px}#angelView .ag-mg button span{font-size:11px;color:#64748B}#angelView .ag-mg button .ag-mgc{color:#15803D;font-weight:600;font-size:12px}#angelView .ag-mg button.on{background:#2563EB!important;border-color:#2563EB!important;color:#fff!important}#angelView .ag-mg button.on span{color:#DBEAFE!important}#angelView .ag-mg button:not(:first-of-type){}#angelView .ag-mgt{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:99px;background:#EEF2FF;color:#4338CA;font-size:11px;font-weight:700}#angelView .ag-mgt.none{background:#F1F5F9;color:#94A3B8;font-weight:500}',
       '#angelView .ag-switch{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#angelView .ag-switch .ai2-q{margin-left:auto}',
       '#angelView .ag-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:14px}#angelView .ag-rules .c2-t{min-width:0;margin-top:6px}',
-      '#angelView .ag-clip{display:block;max-width:100%;border:0;background:none;padding:0;font:inherit;font-weight:600;color:#1D4ED8;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#angelView .ag-clip:hover{text-decoration:underline}#angelView .ag-vbtn{border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:1px 8px;font:inherit;font-size:11px;color:#475569;cursor:pointer;margin:2px 0}#angelView .ag-vbtn:hover{background:#EEF2FF}',
+      '#angelView .ag-clip{display:block;max-width:100%;border:0;background:none;padding:0;font:inherit;font-weight:600;color:#1D4ED8;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#angelView .ag-clip:hover{text-decoration:underline}#angelView .ag-vbtn{border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:1px 8px;font:inherit;font-size:11px;color:#475569;cursor:pointer;margin:2px 0}#angelView .ag-vbtn:hover{background:#EEF2FF}#angelView .ag-st{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0;font-weight:600}#angelView .ag-st.g{background:#DCFCE7;color:#166534}#angelView .ag-st.r{background:#FEE2E2;color:#991B1B}#angelView .ag-st.o{background:#FFEDD5;color:#9A3412}#angelView .ag-st.gr{background:#F1F5F9;color:#475569}#angelView .ag-st.ld{background:#F8FAFC;color:#94A3B8;font-weight:400}',
       '#agClip{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:none;align-items:center;justify-content:center;padding:16px;font-family:"IBM Plex Sans Thai","Sarabun",system-ui,sans-serif}#agClip .agc-box{background:#fff;border-radius:14px;width:min(820px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden}',
       '#agClip .agc-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid #E5E7EB;font-size:14px}#agClip .agc-x{width:34px;height:34px;border:1px solid #E5E7EB;border-radius:8px;background:#fff;cursor:pointer;flex:none}',
       '#agClip .agc-body{padding:16px 18px;overflow:auto;display:flex;flex-wrap:wrap;gap:16px;font-size:13px}#agClip .agc-ad{width:360px;max-width:100%;display:flex;flex-direction:column;gap:8px}#agClip .agc-vid{width:360px;max-width:100%;height:640px;max-height:70vh;border:0;border-radius:10px;background:#000}#agClip .agc-img{width:100%;border-radius:10px}#agClip .agc-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#agClip .c2-note{width:100%}',
