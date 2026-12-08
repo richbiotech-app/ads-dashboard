@@ -55,7 +55,7 @@
       (fbDataMap[a] || []).forEach(function (r) {
         var k = a + '|' + r.campaign, c = C[k] || (C[k] = { a: a, n: r.campaign, page: A[a].page, first: r.date, d: {} });
         if (r.date < c.first) c.first = r.date;
-        var v = c.d[r.date] || (c.d[r.date] = [0, 0, 0]); v[0] += +r.spend || 0; v[1] += +r.revenue || 0; v[2] += +r.purchases || 0;
+        var v = c.d[r.date] || (c.d[r.date] = [0, 0, 0, 0]); v[0] += +r.spend || 0; v[1] += +r.revenue || 0; v[2] += +r.purchases || 0; v[3] += +r.conversations || 0;
       });
     });
     return Object.keys(C).map(function (k) { return C[k]; });
@@ -152,6 +152,7 @@
       var ln = lastNew(c.n, D), old = +ln || 200, closedRun = ln === 'ปิด';
       var r = decide(c, m, old, closedRun, P, over), ex = N[c.n];
       if (+RU.capUp > 0 && typeof r.nw === 'number' && r.nw > old && r.nw > Math.ceil(old * RU.capUp / 100) * 100) { r.nw = Math.max(old, Math.ceil(old * RU.capUp / 100) * 100); r.why += ' · เพิ่มได้ไม่เกิน ×' + RU.capUp + ' (ตั้งค่า)'; }
+      if (+RU.chatCost > 0 && +RU.chatDays > 0 && r.nw !== 'ปิด') { var _run = 0, _d = addD(today(), -1); for (var _k = 0; _k < 30; _k++) { var _v = c.d[_d]; if (!_v || !(_v[0] > 0)) break; var _cc = _v[3] > 0 ? _v[0] / _v[3] : _v[0]; if (_cc > +RU.chatCost) { _run++; _d = addD(_d, -1); } else break; } if (_run >= +RU.chatDays) { r.nw = 'ปิด'; r.why = 'ต้นทุนทัก > ฿' + RU.chatCost + ' ติดกัน ' + _run + ' วัน → ปิด (ตั้งค่า)'; } }
       if (+RU.keepR1 > 0 && r.nw === 'ปิด' && m.r1 >= +RU.keepR1) { r.nw = old; r.why = 'ROAS เมื่อวาน ' + m.r1.toFixed(2) + ' ≥ ' + RU.keepR1 + ' → ไม่ปิด (ตั้งค่า)'; }
       if (+RU.newDays > 0 && r.nw === 'ปิด' && c.first > addD(today(), -RU.newDays)) { r.nw = old; r.why = 'ตัวใหม่ยังไม่ครบ ' + RU.newDays + ' วัน → ไม่ปิด (ตั้งค่า)'; }
       rows.push({ c: c, m: m, old: old, nw: r.nw, why: r.why, noOld: !ln, closedRun: closedRun, ex: ex && (ex.old || ex.new) ? ex : null });
