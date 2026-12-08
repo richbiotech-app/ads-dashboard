@@ -348,6 +348,8 @@
     owner: function (o) { S.owner = o; render(); },
     note: function (name, field, val) { try { fbAccount = S.acc; _fbNotesSave(today(), name, field, String(val).trim()); } catch (e) { alert('บันทึกไม่สำเร็จ: ' + e.message); } setTimeout(render, 300); },
     detail: function (name, id) { try { openDrawer(name, id); } catch (e) { alert(e.message); } },
+    /* 8 ธ.ค.: ไปหน้าบัญชีของแคมเปญ (จากหน้าอื่น เช่น คัดนางฟ้า) แล้วเปิดรายละเอียดแคมเปญ */
+    goCamp: function (acc, name, id) { var P = window.FB_HIERARCHY || [], pi = -1, gi = -1, hi = -1; P.forEach(function (p, a) { (p.pages || []).forEach(function (pg, b) { (pg.accounts || []).forEach(function (h, c) { if (pi < 0 && (h.adAccounts || []).indexOf(acc) >= 0) { pi = a; gi = b; hi = c; } }); }); }); if (pi < 0) { alert('ไม่พบบัญชี ' + acc + ' ในแดชบอร์ด'); return; } open(document.getElementById('sb-fbv2')); fbV2.product(pi); fbV2.page(gi); fbV2.acct(hi, acc); var t0 = Date.now(); (function wait() { if (Array.isArray((window.fbDataMap || {})[acc]) || Date.now() - t0 > 12000) { fbV2.detail(name, id); return; } setTimeout(wait, 300); })(); },
     dclose: function () { var d = document.getElementById('fbV2Drawer'); if (d) d.style.display = 'none'; },
     dperiod: function (p) { D.period = p; renderDrawer(); },
     dnote: function (field, val) { try { fbAccount = S.acc; _fbNotesSave(today(), D.name, field, String(val).trim()); } catch (e) { alert('บันทึกไม่สำเร็จ: ' + e.message); } setTimeout(function () { renderDrawer(); render(); }, 300); },
