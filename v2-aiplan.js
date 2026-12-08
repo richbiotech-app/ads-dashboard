@@ -7,7 +7,7 @@
   if (window.aiPlanV2) return;
   var DEF = { up: 1.2, gR3: 1.75, gCpa: 210, cR: 1.0, c200: 1.5, midR: 1.5 };
   var GRID = { up: [1.2, 1.35, 1.5, 2], gR3: [1.5, 1.75, 2.0], gCpa: [180, 210, 250], cR: [0.8, 1.0, 1.2], c200: [1.2, 1.5, 1.8], midR: [1.2, 1.5] };
-  var S = { who: '', prod: '', pages: null, day: 0, targets: null, learn: {}, rows: null, edits: {}, busy: false, msg: '', open: true, aiLog: null };
+  var S = { who: '', prod: '', pages: null, day: 0, targets: null, learn: {}, rows: null, edits: {}, busy: false, msg: '', open: true, aiLog: null, rules: null };
   try { var sv = JSON.parse(localStorage.getItem('aipPrefs') || '{}'); if (sv.prod) S.prod = sv.prod; if (sv.who) S.who = sv.who; if (sv.open === false) S.open = false; } catch (e) {}
   function savePrefs() { try { localStorage.setItem('aipPrefs', JSON.stringify({ prod: S.prod, who: S.who, open: S.open })); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -27,6 +27,10 @@
   /* รวมข้อมูลรายแคมเปญของสินค้า: {a, n, page, first, d:{date:[spend,rev,pur]}} */
   /* ── บันทึกค่าที่ AI กรอก (ai-fills.json: { D: { ชื่อแคมเปญ: ยอดใหม่ } }) เพื่อแยกว่าตัวไหนแอดมินกรอก/แก้เอง ── */
   function loadAiLog() { fetch('https://raw.githubusercontent.com/richbiotech-app/ads-dashboard/main/ai-fills.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { S.aiLog = (j && j.days) || {}; S.learn = {}; if (S.prod && S.rows) { try { learn(S.prod); build(); } catch (e) {} render(); } }); }
+  /* 8 ธ.ค.: หลักการที่แอดมินตั้งเอง (ai-rules.json แก้ในหน้า "AI เรียนรู้ถึงไหน") — ค่าที่ตั้ง = ใช้แทนค่าที่ AI เรียนรู้ */
+  function loadRules() { fetch('https://raw.githubusercontent.com/richbiotech-app/ads-dashboard/main/ai-rules.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) { S.rules = (j && j.prods) || {}; if (S.prod && S.rows) { try { build(); } catch (e) {} render(); } }); }
+  function ruleOf(prod) { return (S.rules || {})[prod] || {}; }
+  function applyP(prod, P) { var r = ruleOf(prod), o = {}; Object.keys(P || DEF).forEach(function (k) { o[k] = (r.P && r.P[k] != null && r.P[k] !== '') ? +r.P[k] : (P || DEF)[k]; }); return o; }
   async function pushAiLog(D, map) {
     var keys = Object.keys(map); if (!keys.length) return;
     S.aiLog = S.aiLog || {}; S.aiLog[D] = S.aiLog[D] || {}; keys.forEach(function (k) { S.aiLog[D][k] = map[k]; });
@@ -138,15 +142,18 @@
   /* ── แผนวันนี้ ── */
   function build() {
     if (!S.prod) { S.rows = []; return; }
-    var D = addD(today(), S.day), L = S.learn[S.prod] || learn(S.prod), P = L.P, N = notes()[D] || {};
+    var D = addD(today(), S.day), L = S.learn[S.prod] || learn(S.prod), P = applyP(S.prod, L.P), RU = ruleOf(S.prod), N = notes()[D] || {};
     var C = campaigns(S.prod), rows = [], yS = 0, yR = 0;
     C.forEach(function (c) { var m = metrics(c, D === today() ? D : today()); if (!(m.y[0] > 0 || m.t[0] > 0)) return; yS += m.d3[0]; yR += m.d3[1]; });
-    var ta = targetAds(S.prod), over = !!(ta && yR && yS / yR * 100 > ta);
+    var ta = +RU.adsLine || targetAds(S.prod), over = !!(ta && yR && yS / yR * 100 > ta);
     S.over = over; S.fbAds = yR ? yS / yR * 100 : 0;
     C.forEach(function (c) {
       var m = metrics(c, today()); if (!(m.y[0] > 0 || m.t[0] > 0)) return;
       var ln = lastNew(c.n, D), old = +ln || 200, closedRun = ln === 'ปิด';
       var r = decide(c, m, old, closedRun, P, over), ex = N[c.n];
+      if (+RU.capUp > 0 && typeof r.nw === 'number' && r.nw > old && r.nw > Math.ceil(old * RU.capUp / 100) * 100) { r.nw = Math.max(old, Math.ceil(old * RU.capUp / 100) * 100); r.why += ' · เพิ่มได้ไม่เกิน ×' + RU.capUp + ' (ตั้งค่า)'; }
+      if (+RU.keepR1 > 0 && r.nw === 'ปิด' && m.r1 >= +RU.keepR1) { r.nw = old; r.why = 'ROAS เมื่อวาน ' + m.r1.toFixed(2) + ' ≥ ' + RU.keepR1 + ' → ไม่ปิด (ตั้งค่า)'; }
+      if (+RU.newDays > 0 && r.nw === 'ปิด' && c.first > addD(today(), -RU.newDays)) { r.nw = old; r.why = 'ตัวใหม่ยังไม่ครบ ' + RU.newDays + ' วัน → ไม่ปิด (ตั้งค่า)'; }
       rows.push({ c: c, m: m, old: old, nw: r.nw, why: r.why, noOld: !ln, closedRun: closedRun, ex: ex && (ex.old || ex.new) ? ex : null });
     });
     rows.sort(function (a, b) { return b.m.y[0] - a.m.y[0]; });
@@ -192,7 +199,7 @@
     if (S.rows === null) { host.innerHTML = h + '<div class="aip-empty">กำลังวิเคราะห์และเรียนรู้จากยอดที่แอดมินกรอก 14 วัน…</div>'; return; }
     var pages = []; S.rows.forEach(function (r) { if (pages.indexOf(r.c.page) < 0) pages.push(r.c.page); });
     h += '<div class="aip-row"><span class="aip-lbl">เพจ</span>' + chip(!S.pages, 'ทุกเพจ', 'aiPlanV2.allPages()') + pages.map(function (pg, i) { return chip(S.pages && S.pages[pg] !== false, pg, 'aiPlanV2.page(' + i + ')'); }).join('') + '</div>';
-    var L = S.learn[S.prod] || {}, P = L.P || DEF, ta = targetAds(S.prod);
+    var L = S.learn[S.prod] || {}, P = applyP(S.prod, L.P || DEF), ta = +ruleOf(S.prod).adsLine || targetAds(S.prod);
     h += '<div class="aip-learn"><b>เรียนรู้แล้ว:</b> ' + (!S.aiLog ? 'กำลังโหลดประวัติที่ AI กรอก…' : L.n ? 'ยอดที่แอดมินตัดสินใจเอง ' + L.n + ' ตัว (14 วัน · <b>แอดมินแก้จาก AI ' + L.nFix + '</b> นับ ×3 · แอดมินกรอกเอง ' + L.nAdmin + ' · ไม่นับที่ AI กรอกแล้วไม่มีคนแก้ ' + L.skip + ') · เพิ่ม ' + L.kc.U + ' · ลด ' + L.kc.D + ' · คง ' + L.kc.K + ' · ปิด ' + L.kc.X + ' · ตรงกับแอดมิน <b>' + Math.round(L.acc * 100) + '%</b>' + (L.acc > L.base ? ' (กติกาเริ่มต้น ' + Math.round(L.base * 100) + '%)' : '') : 'ยังไม่มียอดที่แอดมินกรอก/แก้เองพอ ใช้กติกาเริ่มต้น' + (L.skip ? ' (AI กรอก ' + L.skip + ' ตัวที่ยังไม่มีคนแก้)' : '')) +
       (L.fixes && L.fixes.length ? '<details style="margin-top:4px"><summary class="aip-sub" style="cursor:pointer">ที่แอดมินแก้จาก AI ล่าสุด (' + L.nFix + ')</summary>' + L.fixes.map(function (f) { return '<div class="aip-sub">' + esc(f.D.slice(5)) + ' · ' + esc(String(f.n).slice(0, 40)) + ' · AI ' + esc(f.ai) + ' → แอดมิน <b>' + esc(f.v) + '</b></div>'; }).join('') + '</details>' : '') +
       '<br><span class="aip-sub">ค่าที่ใช้: ตัวดี = ROAS 3 วัน ≥ ' + P.gR3 + ' และ ฿/ซื้อ ≤ ' + P.gCpa + ' → เพิ่ม ×' + P.up + ' · ปิดเมื่อ ROAS 3/7 วัน < ' + P.cR + ' · งบ 200 ปิดเมื่อ ROAS 3 วัน < ' + P.c200 + ' · ลดทีละขั้นเมื่อ ROAS < ' + P.midR + '</span>' +
@@ -243,7 +250,7 @@
     page: function (i) { var pages = []; (S.rows || []).forEach(function (r) { if (pages.indexOf(r.c.page) < 0) pages.push(r.c.page); }); var pg = pages[i]; if (!S.pages) { S.pages = {}; pages.forEach(function (x) { S.pages[x] = false; }); } S.pages[pg] = S.pages[pg] === false; if (pages.every(function (x) { return S.pages[x] !== false; })) S.pages = null; render(); },
     day: function (d) { S.day = d; refresh(); },
     edit: function (i, v) { var rr = (S.rows || [])[i]; if (!rr) return; var k = rr.c.a + '|' + rr.c.n; v = String(v).trim(); S.edits[k] = /ปิด/.test(v) ? 'ปิด' : R100(+v.replace(/[^\d]/g, '') || 200); render(); },
-    fill: fill, _pushAiLog: pushAiLog, _reloadAiLog: loadAiLog, toggle: function () { S.open = !S.open; savePrefs(); render(); }, _learn: learn, _S: S
+    fill: fill, _pushAiLog: pushAiLog, _reloadAiLog: loadAiLog, _reloadRules: loadRules, _applyP: applyP, _DEF: DEF, toggle: function () { S.open = !S.open; savePrefs(); render(); }, _learn: learn, _S: S
   };
   /* ใส่แผงไว้บนสุดของหน้า AI วิเคราะห์ Ads (หน้านี้วาดใหม่เมื่อเปิด → เช็คทุก 1 วิ) */
   function mount() {
@@ -251,7 +258,7 @@
     var host = document.getElementById('aipPanel');
     if (!host || host.parentNode !== v) { host = document.createElement('div'); host.id = 'aipPanel'; host.className = 'aip'; v.insertBefore(host, v.firstElementChild); if (!S.targets) loadTargets(); if (S.prod && S.rows === null) refresh(); else render(); }
   }
-  loadAiLog();
+  loadAiLog(); loadRules();
   setInterval(mount, 1000);
   if (S.prod) S.rows = null;
   var css = document.createElement('style');
