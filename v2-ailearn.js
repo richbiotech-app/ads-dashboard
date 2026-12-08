@@ -75,7 +75,7 @@
   function isAdmin() { try { return sessionStorage.getItem('rb_access') === 'all'; } catch (e) { return false; } }
   function rulesAll() { return (window.aiPlanV2 && aiPlanV2._S.rules) || {}; }
   var FIELDS = [['up', 'เพิ่มงบตัวดี (×)', '1.2–2'], ['gR3', 'ตัวดี: ROAS 3 วัน ≥', ''], ['gCpa', 'ตัวดี: ฿/ซื้อ ≤', ''], ['cR', 'ปิดเมื่อ ROAS 3 และ 7 วัน <', ''], ['c200', 'งบ 200 ปิดเมื่อ ROAS 3 วัน <', ''], ['midR', 'ลดทีละขั้นเมื่อ ROAS <', '']];
-  var EXTRA = [['capUp', 'เพิ่มงบได้สูงสุดต่อวัน (×)', 'ว่าง = ไม่จำกัด'], ['keepR1', 'ไม่ปิดตัวที่ ROAS เมื่อวาน ≥', 'ว่าง = ปิดได้'], ['newDays', 'ไม่ปิดตัวใหม่ที่ยังไม่ครบ (วัน)', 'ว่าง = ตามกติกา'], ['adsLine', 'เส้น %ADS ต่อวัน (เกิน = คุมงบ)', 'ว่าง = เป้าในหน้าเป้า']];
+  var EXTRA = [['capUp', 'เพิ่มงบได้สูงสุดต่อวัน (×)', 'ว่าง = ไม่จำกัด'], ['keepR1', 'ไม่ปิดตัวที่ ROAS เมื่อวาน ≥', 'ว่าง = ปิดได้'], ['newDays', 'ไม่ปิดตัวใหม่ที่ยังไม่ครบ (วัน)', 'ว่าง = ตามกติกา'], ['chatCost', 'ต้นทุนต่อทักสูงสุด (฿)', 'ว่าง = ไม่ใช้'], ['chatDays', 'ต้นทุนทักเกิน เปิดได้กี่วัน', 'เช่น 2 = เกิน 2 วันติดปิด'], ['adsLine', 'เส้น %ADS ต่อวัน (เกิน = คุมงบ)', 'ว่าง = เป้าในหน้าเป้า']];
   function settings(p, L) {
     var r = rulesAll()[p] || {}, rp = r.P || {}, ad = isAdmin(), dis = ad ? '' : ' disabled';
     var inp = function (k, lab, ph, val, learned) { return '<label>' + lab + '<input' + dis + ' data-k="' + k + '" type="number" step="0.01" value="' + esc(val == null ? '' : val) + '" placeholder="' + esc(learned != null ? 'AI: ' + learned : ph) + '"></label>'; };
@@ -119,7 +119,7 @@
     if (r.err) return '<div class="al-box">วิเคราะห์ไม่สำเร็จ: ' + esc(r.err) + '</div>';
     var L = r.L || {}, d = r.days || [], kc = L.kc || { U: 0, D: 0, K: 0, X: 0 }, RU = rulesAll()[p] || {};
     CUR.rp = RU.P || {}; var P = (window.aiPlanV2 && aiPlanV2._applyP) ? aiPlanV2._applyP(p, L.P || DEF) : (L.P || DEF);
-    var ex = []; if (+RU.capUp > 0) ex.push('เพิ่มงบได้ไม่เกิน ×' + RU.capUp + '/วัน'); if (+RU.keepR1 > 0) ex.push('ไม่ปิดตัวที่ ROAS เมื่อวาน ≥ ' + RU.keepR1); if (+RU.newDays > 0) ex.push('ไม่ปิดตัวใหม่ที่ยังไม่ครบ ' + RU.newDays + ' วัน'); if (+RU.adsLine > 0) ex.push('เส้น %ADS ' + RU.adsLine + '%');
+    var ex = []; if (+RU.capUp > 0) ex.push('เพิ่มงบได้ไม่เกิน ×' + RU.capUp + '/วัน'); if (+RU.keepR1 > 0) ex.push('ไม่ปิดตัวที่ ROAS เมื่อวาน ≥ ' + RU.keepR1); if (+RU.newDays > 0) ex.push('ไม่ปิดตัวใหม่ที่ยังไม่ครบ ' + RU.newDays + ' วัน'); if (+RU.adsLine > 0) ex.push('เส้น %ADS ' + RU.adsLine + '%'); if (+RU.chatCost > 0 && +RU.chatDays > 0) ex.push('ต้นทุนทัก > ฿' + RU.chatCost + ' ติดกัน ' + RU.chatDays + ' วัน → ปิด');
     var h = '<div class="al-box"><h2>' + esc(p) + ' — หลักวิเคราะห์ตอนนี้</h2><div class="al-sub">สีส้ม = ค่าที่ AI ปรับจากการเรียนรู้แอดมิน · สีน้ำเงิน = ค่าที่ตั้งเอง (AI ไม่เปลี่ยน) · เรียนใหม่ทุกวันจากยอด 14 วันล่าสุด</div>' + rules(P) + (ex.length ? '<div class="al-note" style="background:#DBEAFE"><b>กติกาที่ตั้งเองของสินค้านี้:</b> ' + esc(ex.join(' · ')) + (RU.note ? ' — ' + esc(RU.note) : '') + '</div>' : '') + '</div>' + settings(p, L);
     h += '<div class="al-box"><h2>แอดมินตัดสินใจยังไง (14 วัน · ' + fmt(L.n) + ' ครั้ง)</h2><div class="al-kc">' +
       [['เพิ่ม', kc.U, 'g'], ['ลด', kc.D, 'y'], ['คง', kc.K, 'gr'], ['ปิด', kc.X, 'r']].map(function (x) { var t = L.n || 1; return '<div><span class="al-dot ' + x[2] + '"></span>' + x[0] + ' <b>' + fmt(x[1]) + '</b> <small>' + Math.round(x[1] / t * 100) + '%</small></div>'; }).join('') + '</div></div>';
