@@ -266,7 +266,15 @@
   /* 8 ธ.ค.: สถานะแคมเปญจาก Facebook (ใช้งาน / ปิดอยู่ / จบแล้ว / โฆษณาถูกปฏิเสธ / มีปัญหา / ถูกลบ / บัญชีถูกปิด) · ดึงทีละบัญชี เก็บไว้ 10 นาที */
   var STA = {}, STQ = [], STBUSY = false, STT = null;
   /* วันที่รัน (ใช้เงินวันแรก – วันสุดท้าย) ต่อท้ายสถานะ เมื่อไม่ได้ใช้งานแล้ว */
-  function runSpan(c) { var last = '', first = c.first || ''; ((window.fbDataMap || {})[c.acc] || []).forEach(function (r) { if (r.campaign === c.name && +r.spend > 0) { if (r.date > last) last = r.date; if (!first || r.date < first) first = r.date; } }); Object.keys(c.days || {}).forEach(function (d) { if (c.days[d].s > 0 && d > last) last = d; }); var x = (STA[c.acc] && STA[c.acc].m && STA[c.acc].m[c.name]) || {}; if (!first || !last) return ''; return '<span class="ag-run" title="' + (x.upd ? 'Facebook บันทึกการเปลี่ยนแปลงแคมเปญล่าสุด ' + esc(String(x.upd).slice(0, 10)) : '') + '">รัน ' + dl(first) + ' – ' + dl(last) + ' · หยุดใช้เงินหลัง ' + dl(last) + '</span>'; }
+  function runSpan(c) {
+    var last = '', first = c.first || '', sp = 0, ch = 0, rv = 0, seen = {};
+    ((window.fbDataMap || {})[c.acc] || []).forEach(function (r) { if (r.campaign !== c.name) return; var s0 = +r.spend || 0; if (s0 > 0) { if (r.date > last) last = r.date; if (!first || r.date < first) first = r.date; } sp += s0; ch += +r.conversations || 0; rv += +r.revenue || 0; seen[r.date] = 1; });
+    Object.keys(c.days || {}).forEach(function (d) { var x = c.days[d]; if (x.s > 0 && d > last) last = d; if (!seen[d]) { sp += x.s || 0; ch += x.ch || 0; rv += x.v || 0; } });
+    var x = (STA[c.acc] && STA[c.acc].m && STA[c.acc].m[c.name]) || {}; if (!first || !last) return '';
+    var B2 = function (n) { return '฿' + Math.round(n).toLocaleString('en-US'); };
+    return '<span class="ag-run" title="' + (x.upd ? 'Facebook บันทึกการเปลี่ยนแปลงแคมเปญล่าสุด ' + esc(String(x.upd).slice(0, 10)) : '') + '">รัน ' + dl(first) + ' – ' + dl(last) + ' · หยุดใช้เงินหลัง ' + dl(last) + '</span>' +
+      '<span class="ag-run">ใช้เงินไปทั้งหมด <b>' + B2(sp) + '</b> · ทัก ' + Math.round(ch).toLocaleString('en-US') + (ch ? ' (' + B2(sp / ch) + '/ทัก)' : '') + ' · ยอดขาย FB ' + B2(rv) + (sp ? ' · ROAS ' + (rv / sp).toFixed(2) : '') + '</span>';
+  }
   function stTag(c) { var b = stTag0(c); if (/ag-st (g|ld)\"/.test(b)) return b; return b + runSpan(c); }
   function stTag0(c) {
     var a = STA[c.acc];
