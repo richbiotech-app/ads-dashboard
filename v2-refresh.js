@@ -60,14 +60,14 @@
   /* หน้าอื่น ๆ ซ่อนตัวเองเมื่อกดเมนูใดก็ได้ (ฟังแบบ capture ที่ document) → ดักที่ window ก่อน ไม่ให้หน้าที่เปิดอยู่หายไป */
   window.addEventListener('click', function (e) { var t = e.target && e.target.closest && e.target.closest('.sb-item'); if (t && /รีเฟรชข้อมูล/.test(t.textContent || '')) { e.stopPropagation(); e.preventDefault(); window.rbRefreshAll(); } }, true);
   /* 8 ธ.ค.: กันหน้าแรกแบบเก่า (view 'top' = หน้าภารกิจ + แถบช่วงเวลา Today/7D/All Time) โผล่มา
-     เช่น ปุ่ม "← หน้าหลัก" ในหน้าค่าคอม/อื่น ๆ หรือกด "หน้าแรก" ก่อนหน้าใหม่ติดตั้งเสร็จ → ไปหน้าแรกแบบใหม่ (tgV2) แทน */
+     เช่น ปุ่ม "← หน้าหลัก" ในหน้าค่าคอม/อื่น ๆ หรือกด "หน้าแรก" ก่อนหน้าใหม่ติดตั้งเสร็จ → ไปหน้า Facebook Ads แบบใหม่แทน */
   (function guardTop(n) {
     var orig = window.switchView;
     if (typeof orig !== 'function') { if ((n || 0) < 60) setTimeout(function () { guardTop((n || 0) + 1); }, 500); return; }
     if (orig._noTop) return;
     function goHome(el, tries) {
-      var h = document.getElementById('sb-home');
-      if (window.tgV2 && window.tgV2.open && document.getElementById('tgView')) { window.tgV2.open(h || el); return; }
+      var fb = document.getElementById('sb-fbv2'); /* หน้าหลัก = Facebook Ads แบบใหม่ (เมนูแรก) */
+      if (fb && document.getElementById('fbV2View') && fb.offsetParent !== null) { fb.click(); return; }
       if ((tries || 0) < 40) { var db = document.querySelector('.dbar'); if (db) db.style.display = 'none'; setTimeout(function () { goHome(el, (tries || 0) + 1); }, 250); return; }
       orig.call(window, 'top', el); /* หน้าใหม่ไม่มา (เช่น สิทธิ์จำกัด) → ใช้แบบเดิม */
     }
