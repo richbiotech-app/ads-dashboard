@@ -186,9 +186,9 @@
           var cc = await G('POST', S.act + '/campaigns', { name: p.name, objective: 'OUTCOME_ENGAGEMENT', special_ad_categories: [], buying_type: 'AUCTION', is_adset_budget_sharing_enabled: false, status: S.status }); cid = cc.id;
           var body = { name: p.name, campaign_id: cid, optimization_goal: p.goal, billing_event: 'IMPRESSIONS', bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: 'MESSENGER', promoted_object: { page_id: pg.id }, targeting: tg, lifetime_budget: Math.round(S.budget * 100), end_time: Math.floor(end.getTime() / 1000), status: S.status };
           if (start) body.start_time = Math.floor(start.getTime() / 1000);
-          if (attr) body.attribution_spec = attr;
+          if (attr) body.attribution_spec = (p.goal === 'CONVERSATIONS') ? [{ event_type: 'CLICK_THROUGH', window_days: 1 }] : attr; /* 8 ธ.ค. สนทนา รองรับแค่คลิก 1 วัน */
           if (reg) { body.regional_regulated_categories = reg.regional_regulated_categories; body.regional_regulation_identities = reg.regional_regulation_identities; }
-          var as = await G('POST', S.act + '/adsets', body);
+          var as; try { as = await G('POST', S.act + '/adsets', body); } catch (eA) { if (!/attribution|ระบุที่มา/i.test(String(eA && eA.message || eA))) throw eA; log('ปรับช่วงการระบุที่มาเป็นคลิก 1 วัน แล้วลองใหม่'); body.attribution_spec = [{ event_type: 'CLICK_THROUGH', window_days: 1 }]; as = await G('POST', S.act + '/adsets', body); }
           var ad0 = await G('POST', S.act + '/ads', { name: p.name, adset_id: as.id, creative: { creative_id: cr.id }, status: S.status });
           (S.objs = S.objs || []).push({ c: cid, s: as.id, a: ad0 && ad0.id, n: p.name });
           created.push(p.name); log('✓ ' + p.name, 'ok');
