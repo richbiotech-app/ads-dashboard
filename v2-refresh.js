@@ -57,4 +57,6 @@
       if (typeof showBanner === 'function') showBanner('✅ รีเฟรชข้อมูลแล้ว ' + list.length + ' บัญชี · ' + hm(LAST));
     }
   };
+  /* หน้าอื่น ๆ ซ่อนตัวเองเมื่อกดเมนูใดก็ได้ (ฟังแบบ capture ที่ document) → ดักที่ window ก่อน ไม่ให้หน้าที่เปิดอยู่หายไป */
+  window.addEventListener('click', function (e) { var t = e.target && e.target.closest && e.target.closest('.sb-item'); if (t && /รีเฟรชข้อมูล/.test(t.textContent || '')) { e.stopPropagation(); e.preventDefault(); window.rbRefreshAll(); } }, true);
 })();
