@@ -90,6 +90,7 @@
     return { spend: s, through: maxD };
   }
   var LIVE = {}, WORKER = 'https://richbiotech-fb-proxy.ads02.workers.dev';
+  window._kpiCasperReset = function () { for (var m in LIVE) { LIVE[m].t = 0; } try { if (document.getElementById('kpiV2View') || S.month) liveCasper(S.month); } catch (e) {} };
   function liveCasper(month) {
     var L = LIVE[month] || (LIVE[month] = { t: 0, busy: false, d: null });
     if (L.busy || Date.now() - L.t < 10 * 60000) return;
