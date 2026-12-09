@@ -5370,7 +5370,7 @@ async function fbUpdateBudget(campName,campId){var _nbRow=Array.from(document.qu
     +'</div>'
     +'<div style="margin-bottom:16px">'
       +'<label style="font-size:.68rem;color:#64748b;display:block;margin-bottom:6px;font-weight:600">\u0e1b\u0e23\u0e31\u0e1a\u0e07\u0e1a\u0e40\u0e1b\u0e47\u0e19 (\u0e3f / '+budType+')</label>'
-      +'<input id="fbBudgetInp" type="number" min="1" style="width:100%;box-sizing:border-box;border:2px solid #cbd5e1;border-radius:8px;padding:10px 12px;font-size:1rem;font-weight:700;color:#0f172a;outline:none;font-family:Rajdhani,sans-serif">'
+      +'<input id="fbBudgetInp" type="text" inputmode="numeric" autocomplete="off" placeholder="เช่น 13,500" style="width:100%;box-sizing:border-box;border:2px solid #cbd5e1;border-radius:8px;padding:10px 12px;font-size:1rem;font-weight:700;color:#0f172a;outline:none;font-family:Rajdhani,sans-serif">'
     +'</div>'
 
         +'<div style="margin-bottom:12px;"><label style="font-size:.68rem;color:#64748b;display:block;margin-bottom:4px;font-weight:600;">📅 วันสิ้นสุดแคมเปญ (ใหม่ v7) [v6]</label><input type="date" id="fbStopDate" value="'+stopDateVal+'" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;font-size:.85rem;"></div>'
@@ -5385,14 +5385,14 @@ async function fbUpdateBudget(campName,campId){var _nbRow=Array.from(document.qu
     inp.focus();
     inp.addEventListener('focus',function(){this.style.borderColor='#1565c0';});
     inp.addEventListener('blur',function(){this.style.borderColor='#cbd5e1';});
-    inp.addEventListener('input',function(){var v=parseInt(this.value)||0;var el=document.getElementById('fbNBP');if(el){el.style.display=v?'inline':'none';if(v)document.getElementById('fbNBV').textContent=v.toLocaleString();}});
+    inp.addEventListener('input',function(){/* 9 ธ.ค. ใส่ลูกน้ำอัตโนมัติ */var raw=String(this.value).replace(/[^0-9]/g,'');var pos=this.selectionStart||0,nb=String(this.value).slice(0,pos).replace(/[^0-9]/g,'').length;var f=raw?Number(raw).toLocaleString('en-US'):'';if(this.value!==f){this.value=f;var p=0,k=0;while(p<f.length&&k<nb){if(f[p]!==',')k++;p++;}try{this.setSelectionRange(p,p);}catch(e){}}var v=parseInt(raw)||0;var el=document.getElementById('fbNBP');if(el){el.style.display=v?'inline':'none';if(v)document.getElementById('fbNBV').textContent=v.toLocaleString();}});
   }
   function close_(){if(ov.parentNode)ov.parentNode.removeChild(ov);}
   ov.addEventListener('click',function(e){if(e.target===ov)close_();});
   document.getElementById('fbBudCancel').onclick=close_;
   document.getElementById('fbBudConfirm').onclick=async function(){
     var inp2=document.getElementById('fbBudgetInp');if(!inp2)return;
-    var b=parseInt(inp2.value);
+    var b=parseInt(String(inp2.value).replace(/[^0-9]/g,''));
     if(isNaN(b)||b<1){inp2.style.borderColor='#ef4444';inp2.focus();return;}
     close_();
     showBanner('\u23f3 \u0e01\u0e33\u0e25\u0e31\u0e07\u0e2d\u0e31\u0e1b\u0e40\u0e14\u0e15\u0e07\u0e1a...');
