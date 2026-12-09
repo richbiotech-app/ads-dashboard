@@ -191,7 +191,7 @@
   /* ---------- แผงรายละเอียดแคมเปญ (ด้านขวา) แบบใหม่ ---------- */
   var D = { name: '', id: '', period: '7d' };
   /* 5 ธ.ค.: งบปัจจุบันจาก Facebook ใต้ค่าแอด (รวมงบชุดโฆษณา ABO + งบแคมเปญ CBO) · กดปรับงบแล้วดึงใหม่อัตโนมัติ */
-  var BUD = {}, BUDAT = {}, _actIds = null;
+  var BUD = {}, BUDAT = {}, _actIds = null, REM = {};
   function actOf(acc) { if (!_actIds) { _actIds = {}; var html = document.documentElement.innerHTML, re = /\{\s*name\s*:\s*'([^']+)'\s*,\s*id\s*:\s*'(act_\d+)'/g, m; while ((m = re.exec(html))) { if (!_actIds[m[1]]) _actIds[m[1]] = m[2]; } } return _actIds[acc]; }
   /* งบตลอดชีพที่จบวันนี้ = ยอดสะสม → งบวันนี้ = งบตลอดชีพ − ค่าแอดก่อนวันนี้ (ตรงกับยอดใหม่ที่กรอก) */
   function budTxt(acc, cid) {
@@ -199,7 +199,7 @@
     if (x.d > 0) return 'งบ ' + baht(x.d / 100) + '/วัน';
     if (!(x.l > 0)) return '';
     var T = today(), endD = x.end ? String(x.end).slice(0, 10) : '';
-    if (endD === T) { var cm = (window.fbCampaignsMap || {})[acc] || {}, nm = ''; Object.keys(cm).some(function (n) { if (cm[n] && cm[n].id === cid) { nm = n; return true; } return false; }); var before = 0; (fbDataMap[acc] || []).forEach(function (r) { if (r.campaign === nm && r.date < T) before += +r.spend || 0; }); var left = Math.max(0, x.l / 100 - before); return 'งบวันนี้ ' + baht(left); }
+    if (endD === T) { var cm = (window.fbCampaignsMap || {})[acc] || {}, nm = ''; Object.keys(cm).some(function (n) { if (cm[n] && cm[n].id === cid) { nm = n; return true; } return false; }); var before = 0; (fbDataMap[acc] || []).forEach(function (r) { if (r.campaign === nm && r.date < T) before += +r.spend || 0; }); /* 9 ธ.ค. — แคมเปญยาว (ข้อมูลในแดชบอร์ดไม่ครบตั้งแต่วันแรก) → ใช้งบคงเหลือจาก Facebook + ค่าแอดวันนี้ */ var rm = (REM[acc] || {})[cid], tdy = 0; (fbDataMap[acc] || []).forEach(function (r) { if (r.campaign === nm && r.date === T) tdy += +r.spend || 0; }); var left = (rm != null && !isNaN(rm)) ? Math.max(0, rm / 100 + tdy) : Math.max(0, x.l / 100 - before); return 'งบวันนี้ ' + baht(left); }
     return 'ตลอดชีพ ' + baht(x.l / 100) + (endD ? ' ถึง ' + (+endD.slice(8)) + '/' + (+endD.slice(5, 7)) : '');
   }
   function paintBud(acc) { if (acc !== S.acc) return; document.querySelectorAll('.v2-bud[data-cid]').forEach(function (el) { var tx = budTxt(acc, el.getAttribute('data-cid')); if (el.textContent !== tx) { el.textContent = tx; var bx = (BUD[acc] || {})[el.getAttribute('data-cid')]; el.title = bx ? ((bx.d > 0 ? 'งบรายวัน ' : 'งบตลอดชีพ (สะสม) ') + baht((bx.d || bx.l) / 100) + (bx.end ? ' · จบ ' + String(bx.end).slice(0, 10) : '') + ' · ดึงจาก Facebook') : ''; if (tx) { el.classList.remove('v2-bud-new'); void el.offsetWidth; el.classList.add('v2-bud-new'); } } }); }
@@ -208,9 +208,9 @@
     BUDAT[acc] = Date.now(); var id = actOf(acc); if (!id || !window.FB_API) return;
     var tok = (window.FB_TOKENS && window.FB_TOKENS[acc]) || window.FB_TOKEN, q = '&limit=500&access_token=' + encodeURIComponent(tok);
     var J = function (p) { return fetch(window.FB_API + id + p + q).then(function (r) { return r.json(); }).catch(function () { return {}; }); };
-    Promise.all([J('/adsets?fields=campaign_id,daily_budget,lifetime_budget,effective_status,status,end_time'), J('/campaigns?fields=id,daily_budget,lifetime_budget,stop_time')]).then(function (rs) {
+    Promise.all([J('/adsets?fields=campaign_id,daily_budget,lifetime_budget,effective_status,status,end_time'), J('/campaigns?fields=id,daily_budget,lifetime_budget,stop_time,budget_remaining')]).then(function (rs) {
       if (rs[0].error && rs[1].error) return; var m = {};
-      (rs[1].data || []).forEach(function (c) { var d = +c.daily_budget || 0, l = +c.lifetime_budget || 0; if (d || l) m[c.id] = { d: d, l: l, cbo: true, end: c.stop_time || '' }; });
+      (rs[1].data || []).forEach(function (c) { if (c.budget_remaining != null) (REM[acc] = REM[acc] || {})[c.id] = +c.budget_remaining; var d = +c.daily_budget || 0, l = +c.lifetime_budget || 0; if (d || l) m[c.id] = { d: d, l: l, cbo: true, end: c.stop_time || '' }; });
       /* นับเฉพาะชุดโฆษณาที่เปิดอยู่และยังไม่จบ (lifetime ชุดเก่าที่จบแล้วไม่นับ) · ถ้าไม่มีเลย ใช้ชุดที่จบล่าสุด */
       var now = Date.now(), by = {};
       (rs[0].data || []).forEach(function (a) { if (/DELETED|ARCHIVED/.test(a.effective_status || '') || (m[a.campaign_id] && m[a.campaign_id].cbo)) return; (by[a.campaign_id] = by[a.campaign_id] || []).push(a); });
