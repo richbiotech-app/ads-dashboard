@@ -208,10 +208,11 @@
     BUDAT[acc] = Date.now(); var id = actOf(acc); if (!id || !window.FB_API) return;
     var tok = (window.FB_TOKENS && window.FB_TOKENS[acc]) || window.FB_TOKEN, q = '&limit=500&access_token=' + encodeURIComponent(tok);
     var J = function (p) { return fetch(window.FB_API + id + p + q).then(function (r) { return r.json(); }).catch(function () { return {}; }); };
-    Promise.all([J('/adsets?fields=campaign_id,daily_budget,lifetime_budget,effective_status,status,end_time'), J('/campaigns?fields=id,daily_budget,lifetime_budget,stop_time,budget_remaining')]).then(function (rs) {
+    Promise.all([J('/adsets?fields=campaign_id,daily_budget,lifetime_budget,effective_status,status,end_time,budget_remaining'), J('/campaigns?fields=id,daily_budget,lifetime_budget,stop_time,budget_remaining')]).then(function (rs) {
       if (rs[0].error && rs[1].error) return; var m = {};
       (rs[1].data || []).forEach(function (c) { if (c.budget_remaining != null) (REM[acc] = REM[acc] || {})[c.id] = +c.budget_remaining; var d = +c.daily_budget || 0, l = +c.lifetime_budget || 0; if (d || l) m[c.id] = { d: d, l: l, cbo: true, end: c.stop_time || '' }; });
       /* นับเฉพาะชุดโฆษณาที่เปิดอยู่และยังไม่จบ (lifetime ชุดเก่าที่จบแล้วไม่นับ) · ถ้าไม่มีเลย ใช้ชุดที่จบล่าสุด */
+      (rs[0].data || []).forEach(function (a) { if (a.budget_remaining == null || /DELETED|ARCHIVED/.test(a.effective_status || '')) return; var RR = (REM[acc] = REM[acc] || {}); RR[a.campaign_id] = (RR[a.campaign_id] || 0) + (+a.budget_remaining || 0); }); /* 9 ธ.ค. งบคงเหลืออาจอยู่ที่แคมเปญหรือชุดโฆษณา → รวมทั้งสอง */
       var now = Date.now(), by = {};
       (rs[0].data || []).forEach(function (a) { if (/DELETED|ARCHIVED/.test(a.effective_status || '') || (m[a.campaign_id] && m[a.campaign_id].cbo)) return; (by[a.campaign_id] = by[a.campaign_id] || []).push(a); });
       Object.keys(by).forEach(function (cid) { var L = by[cid], live = L.filter(function (a) { return a.status === 'ACTIVE' && (!a.end_time || Date.parse(a.end_time) > now); }); if (!live.length) { var last = L.slice().sort(function (p, q) { return (Date.parse(q.end_time) || 0) - (Date.parse(p.end_time) || 0); })[0]; live = last ? [last] : []; } var x = { d: 0, l: 0, end: '' }; live.forEach(function (a) { x.d += +a.daily_budget || 0; x.l += +a.lifetime_budget || 0; if (a.end_time && a.end_time > x.end) x.end = a.end_time; }); m[cid] = x; });
