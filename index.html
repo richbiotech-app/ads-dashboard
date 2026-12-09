@@ -5316,8 +5316,8 @@ async function fbUpdateBudget(campName,campId){var _nbRow=Array.from(document.qu
   // 1) ลองดึงงบจาก campaign ก่อน
   if(campId){
     try{
-      var _br=await fetch(FB_API+campId+'?fields=daily_budget,lifetime_budget&access_token='+tok);
-      var _bd=await _br.json();
+      var _br=await fetch(FB_API+campId+'?fields=daily_budget,lifetime_budget,budget_remaining&access_token='+tok);
+      var _bd=await _br.json(); ci._campRem=parseInt(_bd.budget_remaining||0)/100;
       var _db2=parseInt(_bd.daily_budget||0)/100;
       var _lb2=parseInt(_bd.lifetime_budget||0)/100;
       if(_db2>0){ci.daily_budget=_db2;ci.is_daily=true;}
@@ -5353,9 +5353,12 @@ async function fbUpdateBudget(campName,campId){var _nbRow=Array.from(document.qu
   var curBud=isDaily?(ci.daily_budget||0):(ci.lifetime_budget||0);
   var budType=isDaily?'วัน':'ตลอดชีพ';
   var shortName=campName.length>42?campName.slice(0,42)+'\u2026':campName;
-  var budgetExhausted=!!(ci._budgetExhausted);var stopDateVal=ci.stop_time?ci.stop_time.substring(0,10):'';
+  var budgetExhausted=!!(ci._budgetExhausted)&&!(ci._campRem>0); /* 9 ธ.ค. งบคงเหลืออาจอยู่ระดับแคมเปญ */
+  var _todayBudNote='';
+  if(!(ci.daily_budget>0)&&ci.lifetime_budget>0){var _rem=(ci._campRem||0);(ci._adsets||[]).forEach(function(a){if(!/DELETED|ARCHIVED/.test(a.effective_status||''))_rem+=parseInt(a.budget_remaining||0)/100;});var _T=new Date(Date.now()+7*3600e3).toISOString().slice(0,10),_td=0;(fbDataMap[_accForCamp]||[]).forEach(function(r){if(r.campaign===campName&&r.date===_T)_td+=+r.spend||0;});var _tb=Math.round(_rem+_td);_todayBudNote='<div style="font-size:.74rem;color:#92400e;margin-top:6px;font-weight:700">= งบวันนี้ ≈ ฿'+_tb.toLocaleString()+'</div><div style="font-size:.62rem;color:#a16207;margin-top:2px">งบตลอดชีพแบบสะสม (รวมงบของวันก่อน ๆ) · ใช้ไปแล้ววันนี้ ฿'+Math.round(_td).toLocaleString()+' · เหลือ ฿'+Math.round(_rem).toLocaleString()+'</div>';}var stopDateVal=ci.stop_time?ci.stop_time.substring(0,10):'';
   var adsetNote=adsetCount>1?'<div style="font-size:.6rem;color:#0284c7;margin-top:6px">\u26a0\ufe0f '+adsetCount+' ชุดโฆษณา — งบรวมทั้งหมด</div>':
                 adsetCount===1?'<div style="font-size:.6rem;color:#64748b;margin-top:6px">งบระดับชุดโฆษณา (ABO)</div>':'';
+  adsetNote+=_todayBudNote;
   var ov=document.createElement('div');
   ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)';
   ov.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 24px;width:310px;box-shadow:0 24px 64px rgba(15,23,42,.3);font-family:inherit">'
@@ -9947,7 +9950,7 @@ function chatPageRender(){
 }
 </script>
 
-<script src="v2-fbads.js?v=15"></script><script src="v2-comma.js?v=1"></script>
+<script src="v2-fbads.js?v=16"></script><script src="v2-comma.js?v=1"></script>
 <script src="v2-kpi.js?v=4"></script>
 <script src="v2-chart.js?v=2"></script>
 <script src="v2-ai.js?v=5"></script>
