@@ -1,10 +1,76 @@
-/* v2-howto.js — หน้า "วิธียิง Facebook" (9 ธ.ค. 69)
+/* v2-howto.js — หน้า "วิธียิง Facebook" (9 ธ.ค. 69 · v2 10 ธ.ค. เพิ่มคลิปสอน)
    - แบบที่ทีมยิงได้ (จากชุดโฆษณาที่เปิดอยู่จริงทุกบัญชี + ผล 7 วัน ณ 9 ธ.ค.)
    - ขั้นตอนตั้งค่าใน Ads Manager ทีละขั้น พร้อมภาพจำลองหน้าจอ (สลับแบบได้)
    - เช็คเพจ: บัญชีที่ผูกกับเพจ สถานะบัญชี และแบบที่ยิงอยู่ตอนนี้ */
 (function () {
   if (window.howtoV2) return;
-  var S = { t: 'conv', page: '', res: null, busy: false };
+  var S = { t: 'conv', page: '', res: null, busy: false, vids: null, vmsg: '' };
+  /* คลิปสอน (10 ธ.ค.) — เก็บเป็นลิงก์ใน howto-videos.json · YouTube / Google Drive / Facebook เล่นในหน้าได้ */
+  var VURL = 'https://api.github.com/repos/richbiotech-app/ads-dashboard/contents/howto-videos.json';
+  function pat() { return localStorage.getItem('_ghPAT') || (window._nw || []).join(''); }
+  function isAdmin() { try { return sessionStorage.getItem('rb_access') === 'all'; } catch (e) { return false; } }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function loadVids() {
+    try { var r = await fetch(VURL + '?t=' + Date.now(), { headers: { Authorization: 'token ' + pat(), Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }); S.vids = r.ok ? ((await r.json()).videos || []) : []; } catch (e) { S.vids = []; }
+    render();
+  }
+  async function saveVids(fn) {
+    for (var n = 0; n < 4; n++) {
+      var meta = await fetch(VURL + '?t=' + Date.now(), { headers: { Authorization: 'token ' + pat() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+      var j = { videos: [] }; if (meta && meta.content) j = JSON.parse(decodeURIComponent(escape(atob(meta.content.replace(/\s/g, ''))))); j.videos = j.videos || [];
+      fn(j.videos); j.updated = new Date().toISOString();
+      var body = { message: 'howto-videos · ' + (sessionStorage.getItem('rb_username') || ''), content: btoa(unescape(encodeURIComponent(JSON.stringify(j, null, 1)))) }; if (meta && meta.sha) body.sha = meta.sha;
+      var r = await fetch(VURL, { method: 'PUT', headers: { Authorization: 'token ' + pat(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.ok) { S.vids = j.videos; return true; }
+      if (r.status !== 409 && r.status !== 422) return false; await sleep(1200);
+    }
+    return false;
+  }
+  function embed(u) {
+    u = String(u || '').trim(); var m;
+    if ((m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/.exec(u))) return { k: 'yt', src: 'https://www.youtube.com/embed/' + m[1] };
+    if ((m = /drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/.exec(u))) return { k: 'drive', src: 'https://drive.google.com/file/d/' + m[1] + '/preview' };
+    if (/facebook\.com|fb\.watch/.test(u)) return { k: 'fb', src: 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u) + '&show_text=false' };
+    return null;
+  }
+  var VTAG = { all: 'ทั่วไป', conv: 'สนทนา', buy: 'การซื้อผ่านข้อความ', sales: 'ยอดขาย → ข้อความ', lead: 'ข้อมูลลูกค้า → ข้อความ' };
+  function vidCard(v, i) {
+    var e = embed(v.url);
+    return '<div class="ht-vid">' + (e ? '<div class="ht-vbox"><iframe src="' + esc(e.src) + '" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' : '<a class="ht-vlink" href="' + esc(v.url) + '" target="_blank" rel="noopener">▶ เปิดคลิป</a>')
+      + '<div class="ht-vt"><b>' + esc(v.title || 'คลิปสอน') + '</b><span class="ht-vtag">' + esc(VTAG[v.tag] || 'ทั่วไป') + '</span></div>'
+      + (v.note ? '<div class="ht-sub">' + esc(v.note) + '</div>' : '')
+      + '<div class="ht-sub">' + esc(v.by || '') + (v.at ? ' · ' + new Date(v.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : '') + ' · <a href="' + esc(v.url) + '" target="_blank" rel="noopener">เปิดลิงก์</a>' + (isAdmin() ? ' · <a href="#" onclick="howtoV2.delVid(' + i + ');return false" style="color:#B91C1C">ลบ</a>' : '') + '</div></div>';
+  }
+  function vidBox() {
+    var L = S.vids, h = '<section class="ht-card"><h2>คลิปสอน</h2><div class="ht-sub">วางลิงก์ YouTube (ตั้งเป็น "ไม่เป็นสาธารณะ" ได้) / Google Drive (แชร์ "ทุกคนที่มีลิงก์") / Facebook แล้วเล่นในหน้านี้ได้เลย</div>';
+    if (L === null) h += '<div class="ht-sub" style="margin-top:8px">กำลังโหลด…</div>';
+    else if (!L.length) h += '<div class="ht-sub" style="margin-top:8px">ยังไม่มีคลิปสอน</div>';
+    else {
+      var f = L.map(function (v, i) { return [v, i]; }), cur = f.filter(function (x) { return x[0].tag === S.t; }), other = f.filter(function (x) { return x[0].tag !== S.t; });
+      h += '<div class="ht-vids">' + cur.concat(other).map(function (x) { return vidCard(x[0], x[1]); }).join('') + '</div>';
+    }
+    if (isAdmin()) {
+      h += '<div class="ht-vform"><input id="htVUrl" placeholder="ลิงก์คลิป (YouTube / Google Drive / Facebook)"><input id="htVTitle" placeholder="ชื่อคลิป เช่น ยิงแบบสนทนาตั้งแต่ต้นจนจบ"><select id="htVTag">'
+        + Object.keys(VTAG).map(function (k) { return '<option value="' + k + '"' + (k === S.t ? ' selected' : '') + '>' + esc(VTAG[k]) + '</option>'; }).join('')
+        + '</select><input id="htVNote" placeholder="หมายเหตุ (ไม่บังคับ)"><button class="ht-btn pri" style="margin:0" onclick="howtoV2.addVid()">+ เพิ่มคลิป</button></div><div class="ht-sub" id="htVMsg">' + esc(S.vmsg) + '</div>';
+    }
+    return h + '</section>';
+  }
+  async function addVid() {
+    var u = (document.getElementById('htVUrl') || {}).value || '', t = (document.getElementById('htVTitle') || {}).value || '', tag = (document.getElementById('htVTag') || {}).value || 'all', note = (document.getElementById('htVNote') || {}).value || '';
+    u = u.trim(); if (!/^https?:\/\//.test(u)) { S.vmsg = 'ใส่ลิงก์ที่ขึ้นต้นด้วย https://'; render(); return; }
+    S.vmsg = 'กำลังบันทึก…'; render();
+    var ok = await saveVids(function (L) { L.unshift({ url: u, title: t.trim(), tag: tag, note: note.trim(), by: sessionStorage.getItem('rb_username') || '', at: new Date().toISOString() }); });
+    S.vmsg = ok ? 'เพิ่มคลิปแล้ว' + (embed(u) ? '' : ' (ลิงก์นี้เล่นในหน้าไม่ได้ จะเปิดเป็นลิงก์แทน)') : 'บันทึกไม่สำเร็จ ลองใหม่'; render();
+  }
+  async function delVid(i) {
+    var v = (S.vids || [])[i]; if (!v || !confirm('ลบคลิป "' + (v.title || v.url) + '" ?')) return;
+    S.vmsg = 'กำลังลบ…'; render();
+    var ok = await saveVids(function (L) { var k = L.findIndex(function (x) { return x.url === v.url && x.at === v.at; }); if (k >= 0) L.splice(k, 1); });
+    S.vmsg = ok ? 'ลบแล้ว' : 'ลบไม่สำเร็จ'; render();
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
 
@@ -100,6 +166,7 @@
     var v = document.getElementById('htView'); if (!v) return;
     var T = TYPES[S.t], L = steps(S.t);
     var h = '<div class="ht-wrap"><div><h1>วิธียิง Facebook</h1><div class="ht-sub">แบบที่ทีมยิงได้ · ตั้งค่ายังไงใน Ads Manager ทีละขั้น · ตัวเลขจากทุกบัญชีในแดชบอร์ด 7 วันล่าสุด (เก็บ 9 ธ.ค. 69) · ทุกแบบยิงเข้า Messenger ให้แอดมินปิดการขายในแชท</div></div>';
+    h += vidBox();
     h += '<section><h2>1 · เลือกแบบที่จะยิง</h2><div class="ht-types">' + Object.keys(TYPES).map(typeCard).join('') + '</div>'
       + '<div class="ht-bad">' + BAD.map(function (b) { return '<span>✕ <b>' + esc(b[0]) + '</b> — ' + esc(b[1]) + '</span>'; }).join('') + '</div></section>';
     h += '<section class="ht-card" style="--c:' + T.color + '"><h2>2 · ตั้งค่าแบบ "' + esc(T.name) + '" ทีละขั้น</h2>'
@@ -115,9 +182,9 @@
     document.querySelectorAll('.sb-item').forEach(function (i) { i.classList.remove('active'); });
     var v = document.getElementById('htView'); if (v) v.style.display = '';
     var it = el || document.getElementById('sb-howto'); if (it) it.classList.add('active');
-    window.scrollTo(0, 0); render();
+    window.scrollTo(0, 0); render(); if (S.vids === null) loadVids();
   }
-  window.howtoV2 = { open: open, t: function (k) { S.t = k; render(); }, page: function (k) { S.page = k; S.res = null; render(); }, check: check, _S: S };
+  window.howtoV2 = { open: open, t: function (k) { S.t = k; render(); }, page: function (k) { S.page = k; S.res = null; render(); }, check: check, addVid: addVid, delVid: delVid, reloadVids: loadVids, _S: S };
   function place(item) { var a = document.getElementById('sb-adcreate'); if (a && a.nextSibling !== item) a.parentNode.insertBefore(item, a.nextSibling); }
   function install() {
     var anchor = document.getElementById('sb-adcreate'), wrap = document.querySelector('.content-wrap');
@@ -156,7 +223,10 @@
     '.ht-btn{font-family:inherit;font-size:13px;border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}.ht-btn.pri{background:#1877F2;color:#fff;border-color:#1877F2;margin-top:10px}.ht-btn:disabled{opacity:.5;cursor:default}',
     '.ht-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.ht-tb{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.ht-tb th,.ht-tb td{text-align:left;padding:6px 8px;border-bottom:1px solid #F1F5F9;vertical-align:top}.ht-tb th{font-size:11.5px;color:#64748B}.ht-tb .r{text-align:right}',
     '.ht-pill{font-size:11.5px;border-radius:99px;padding:2px 8px;font-weight:600}.ht-pill.ok{background:#DCFCE7;color:#166534}.ht-pill.bad{background:#FEE2E2;color:#991B1B}',
-    '@media (max-width:900px){.ht-steps li{grid-template-columns:34px 1fr}.ht-sv{grid-column:2}.ht-sum,.ht-two{grid-template-columns:1fr}.ht-wrap{padding:16px}}'
+    '.ht-vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:10px}.ht-vid{display:flex;flex-direction:column;gap:6px}.ht-vbox{position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#0F172A}.ht-vbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}',
+    '.ht-vlink{display:flex;align-items:center;justify-content:center;height:150px;border-radius:10px;background:#EEF2FF;color:#3730A3;font-weight:700;text-decoration:none}.ht-vt{display:flex;justify-content:space-between;gap:8px;align-items:center}.ht-vtag{font-size:11px;background:#F1F5F9;border-radius:99px;padding:2px 8px;color:#475569;white-space:nowrap}',
+    '.ht-vform{display:grid;grid-template-columns:2fr 2fr 1fr 1.5fr auto;gap:8px;margin-top:14px}.ht-vform input,.ht-vform select{font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;min-width:0}',
+    '@media (max-width:900px){.ht-vform{grid-template-columns:1fr}.ht-steps li{grid-template-columns:34px 1fr}.ht-sv{grid-column:2}.ht-sum,.ht-two{grid-template-columns:1fr}.ht-wrap{padding:16px}}'
   ].join('\n');
   document.head.appendChild(css);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
