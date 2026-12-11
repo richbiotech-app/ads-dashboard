@@ -189,6 +189,7 @@
         else { try { localStorage.setItem('rbAiUrl', text.replace(/\/+$/, '')); if (!localStorage.getItem('rbAiModel')) localStorage.setItem('rbAiModel', 'qwen3:14b'); } catch (e) {} await ping(); out = S.online ? '✅ ต่อ AI ของบริษัทแล้ว · ลองพิมพ์ถามได้เลย' : '💾 บันทึกลิงก์แล้ว แต่ยังติดต่อเครื่องไม่ได้ — เช็คว่าหน้าต่าง cloudflared ยังเปิดอยู่ ลิงก์ตรงกับที่ขึ้นล่าสุด และปิด-เปิด Ollama ใหม่หลังตั้ง OLLAMA_ORIGINS แล้ว'; }
         S.busy = false; add(false, out); paintHead(); return;
       }
+      if (/แอดมิน|พนักงาน|เซลล์|ซุป/.test(text) && /คนไหน|ใคร|อันดับ|เก่ง|ดีสุด|ดีที่สุด|แย่|ปิด|ยอดขาย|ผลงาน/.test(text) && !/ตอบ|ข้อความ|แชท|ลูกค้าถาม/.test(text)) { S.busy = false; add(false, 'ตอนนี้ผมยังไม่มี<b>ข้อมูลรายแอดมิน</b>ครับ — ข้อมูลหลังบ้านที่ต่อไว้ (CasperCall) เป็นยอดรวมรายสินค้า/รายเพจ ยังไม่แยกคนขาย<br><span class="rbai-dim">ดูผลงานรายคนได้ที่ CasperCall → ผลงานทีม SA → ผลงานรายคน · กำลังขอให้ CasperCall เพิ่มยอดรายแอดมินใน API</span>'); paintHead(); return; }
       var pid = (text.match(/\d{15,20}/) || [])[0];
       var qp = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
       if (qp) S.lastProd = qp; else if (S.lastProd && text.length < 40 && /เมื่อวาน|วันนี้|\d+\s*วัน|สัปดาห์|อาทิตย์|เดือน/.test(text) && /ยอด|ค่าแอด|ใช้เงิน|roas|%ads|ล่ะ|ละ/i.test(text)) qp = S.lastProd;
