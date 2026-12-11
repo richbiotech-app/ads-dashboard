@@ -109,6 +109,76 @@
       var L = window.FB_ACCOUNTS_META || [], A = accMap(), bad = [], act = 0, unk = 0;
       for (var i = 0; i < L.length; i += 20) await Promise.all(L.slice(i, i + 20).map(async function (m) { try { var j = await fetch(FB_API + m.id + '?fields=account_status&access_token=' + (FB_TOKENS || {})[m.name]).then(function (r) { return r.json(); }); if (j.account_status === 1) act++; else if (!j.account_status) unk++; if (j.account_status && j.account_status !== 1) bad.push({ account: m.name, status: { 2: 'ถูกปิดใช้งาน', 3: 'ค้างชำระ', 7: 'รอตรวจ', 9: 'ช่วงผ่อนผัน', 100: 'รอปิด', 101: 'ปิดแล้ว' }[j.account_status] || j.account_status, product: (A[m.name] || {}).prod }); } catch (e) { unk++; } }));
       var by = {}; bad.forEach(function (x) { by[x.status] = (by[x.status] || 0) + 1; }); return { note: 'นับจากบัญชีทั้งหมดในแดชบอร์ด · active = ใช้งานได้ · unreadable = เช็กไม่ได้ (token/สิทธิ์) ไม่ใช่ใช้งานได้', checked: L.length, active: act, not_active: bad.length, by_status: by, unreadable: unk, accounts_sample: bad.slice(0, 40) };
+    },
+    backend_sales: async function (a) {
+      var W = 'https://richbiotech-fb-proxy.ads02.workers.dev';
+      var tok = ''; try { tok = localStorage.getItem('rb_auth_token') || ''; } catch (e) {}
+      if (!tok) return { error: 'ต้องล็อกอินแดชบอร์ดก่อน' };
+      var p = matchProd(a.product || '');
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      var ymd = function (d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
+      var now = new Date(Date.now() + 7 * 3600000), dates = [];
+      var mo = /^\d{4}-\d{2}$/.test(String(a.month || '')) ? String(a.month) : '';
+      if (mo) {
+        var y = +mo.slice(0, 4), mm = +mo.slice(5, 7), nd = new Date(Date.UTC(y, mm, 0)).getUTCDate();
+        for (var i = 1; i <= nd; i++) dates.push(mo + '-' + pad(i));
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) {
+        dates.push(String(a.date));
+      } else {
+        var days = Math.min(Math.max(parseInt(a.days, 10) || 7, 1), 62);
+        for (var k = days; k >= 1; k--) dates.push(ymd(new Date(now.getTime() - k * 86400000)));
+      }
+      var months = {}; dates.forEach(function (d) { months[d.slice(0, 7)] = 1; });
+      var C = window._rbCasperCache || (window._rbCasperCache = {}), daily = {}, through = '', adsThrough = '';
+      for (var m in months) {
+        var c = C[m];
+        if (!c || Date.now() - c.t > 600000) {
+          var r = await fetch(W + '/_casper/month', { method: 'POST', body: JSON.stringify({ token: tok, m: m }) });
+          var j = await r.json();
+          if (!r.ok || j.error) return { error: 'ดึง CasperCall ไม่ได้ (' + (j.error || r.status) + ')' };
+          c = C[m] = { t: Date.now(), j: j };
+        }
+        Object.assign(daily, c.j.daily || {});
+        if ((c.j.through || '') > through) through = c.j.through || '';
+        if ((c.j.adsThrough || '') > adsThrough) adsThrough = c.j.adsThrough || '';
+      }
+      var A = accMap(), chats = {};
+      Object.keys(window.fbDataMap || {}).forEach(function (acc) {
+        var pr = (A[acc] || {}).prod; if (!pr) return;
+        (window.fbDataMap[acc] || []).forEach(function (r) { if (!r.date) return; var key = r.date + '|' + pr; chats[key] = (chats[key] || 0) + (+r.conversations || 0); });
+      });
+      var R = function (x) { return Math.round(x); }, R2 = function (x) { return Math.round(x * 100) / 100; };
+      var calc = function (o) {
+        var x = { sales: R(o.s), orders: o.o, ads_keyed: R(o.a) };
+        if (o.a > 0) { x.pct_ads = R2(o.a / Math.max(o.s, 1) * 100) + '%'; x.roas = R2(o.s / o.a); x.cost_per_order = o.o ? R(o.a / o.o) : null; }
+        if (o.o) x.bill = R(o.s / o.o);
+        if (o.ch > 0) { x.fb_chats = o.ch; x.close_pct = R2(o.o / o.ch * 100) + '%'; }
+        return x;
+      };
+      var use = dates.filter(function (d) { return daily[d]; });
+      var tot = { s: 0, o: 0, a: 0, ch: 0 }, byP = {}, rows = [];
+      use.forEach(function (d) {
+        var day = { s: 0, o: 0, a: 0, ch: 0 };
+        Object.keys(daily[d]).forEach(function (pr) {
+          if (p && pr !== p) return;
+          var v = daily[d][pr], ch = chats[d + '|' + pr] || 0;
+          var b = byP[pr] || (byP[pr] = { s: 0, o: 0, a: 0, ch: 0 });
+          b.s += v.s || 0; b.o += v.o || 0; b.a += v.a || 0; b.ch += ch;
+          day.s += v.s || 0; day.o += v.o || 0; day.a += v.a || 0; day.ch += ch;
+        });
+        tot.s += day.s; tot.o += day.o; tot.a += day.a; tot.ch += day.ch;
+        var x = calc(day); x.date = d; rows.push(x);
+      });
+      if (!use.length) return { error: 'ไม่มีข้อมูล CasperCall ของช่วงนี้ (มีถึง ' + through + ')' };
+      var out = {
+        source: 'CasperCall หลังบ้าน = ยอดขายจริง (ทุกช่องทาง ไม่กรองซุป) · ค่าแอด = ที่ทีมคีย์ · %ปิด = ออเดอร์ ÷ คนทัก FB (ประมาณ)',
+        product: p || 'ทุกสินค้า', from: use[0], to: use[use.length - 1], data_through: through, ads_keyed_through: adsThrough,
+        note: 'ยอดวันนี้ยังไม่มี (ทีมคีย์ค่าแอดเช้าวันถัดไป) · ถ้าผู้ใช้ถามยอดขาย/%ADS ให้ใช้ตัวเลขชุดนี้ ไม่ใช่ยอดขาย FB',
+        total: calc(tot)
+      };
+      if (!p) out.by_product = Object.keys(byP).map(function (k) { var x = calc(byP[k]); x.product = k; return x; }).sort(function (x, y) { return y.sales - x.sales; });
+      out.daily = rows.slice(p ? -31 : -10);
+      return out;
     }
   };
   var DEFS = [
@@ -121,6 +191,7 @@
     ['budget_plan', 'แผนงบที่กรอกไว้ (ยอดเก่า → ยอดใหม่) ของวันใดวันหนึ่ง', { date: 'YYYY-MM-DD เว้นว่าง = วันนี้', product: 'ชื่อสินค้า', limit: 'จำนวนแถว' }],
     ['promo', 'ราคาและโปรโมชั่นขายจริงของสินค้า', { product: 'ชื่อสินค้า เว้นว่าง = ทั้งหมด' }],
     ['disabled_accounts', 'เช็คสดว่าบัญชีโฆษณาไหนถูกปิด/ใช้งานไม่ได้ (ช้า ~20 วิ)', {}]
+    ,['backend_sales', 'ยอดขายจริงหลังบ้าน CasperCall: ยอดขาย ออเดอร์ ค่าแอดที่ทีมคีย์ %ADS ROAS ยอดต่อบิล %ปิด รายวัน/รายสินค้า (ข้อมูลถึงเมื่อวาน) ใช้ตอบเรื่องยอดขายจริง %ADS กำไร', { product: 'ชื่อสินค้า เว้นว่าง = ทุกสินค้า', days: 'ย้อนหลังกี่วัน (ค่าเริ่มต้น 7 สูงสุด 62)', date: 'YYYY-MM-DD วันเดียว', month: 'YYYY-MM ทั้งเดือน' }]
     ,['history', 'ประวัติย้อนหลังรายวันของแคมเปญ: แผนงบที่เคยกรอก (ยอดเก่า→ยอดใหม่) เทียบผลจริงแต่ละวัน ใช้เรียนรู้ว่าที่เคยปรับได้ผลไหม', { product: 'ชื่อสินค้า', account: 'ชื่อบัญชี', name_contains: 'คำในชื่อแคมเปญ', days: 'จำนวนวัน (สูงสุด 28)', limit: 'จำนวนแคมเปญ (สูงสุด 15)' }]
     ,['learned_rules', 'สิ่งที่ AI กรอกยอดเรียนรู้จากการตัดสินใจของแอดมินมาแล้ว + กติกาที่ตั้งไว้ของสินค้า', { product: 'ชื่อสินค้า' }]
     ,['current_page', 'อ่านหน้าจอแดชบอร์ดที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ชื่อหน้า ตัวเลขบนการ์ด ตารางแคมเปญ หน้าต่างรายละเอียด)', {}]
