@@ -43,8 +43,20 @@
   function kpi(x) { return { spend: r0(x.spend), revenue: r0(x.revenue), roas: x.spend ? r2(x.revenue / x.spend) : 0, pct_ads: x.revenue ? r0(x.spend / x.revenue * 100) + '%' : '-', chats: r0(x.chats), cost_per_chat: x.chats ? r0(x.spend / x.chats) : '-', purchases: r0(x.purchases), cost_per_purchase: x.purchases ? r0(x.spend / x.purchases) : '-', close_rate: x.chats ? r0(x.purchases / x.chats * 100) + '%' : '-', ctr: x.impressions ? r2(x.clicks / x.impressions * 100) + '%' : '-' }; }
   function eachRow(fn, from, to) { var A = accMap(); Object.keys(window.fbDataMap || {}).forEach(function (a) { var rows = fbDataMap[a]; if (!Array.isArray(rows)) return; var info = A[a] || { prod: 'อื่น ๆ', page: '', holder: a }; rows.forEach(function (r) { if (r.date >= from && r.date <= to) fn(a, info, r); }); }); }
 
+  /* หน้าที่ผู้ใช้กำลังดู (อ่านจากจอ) */
+  function screen(max) {
+    var w = document.querySelector('.content-wrap') || document.body, vis = null;
+    Array.prototype.forEach.call(w.querySelectorAll('[id$="View"], .v2-wrap, .v2d, .al-wrap, .ht-wrap'), function (el) { if (!vis && el.offsetParent !== null && el.innerText && el.innerText.trim().length > 40) vis = el; });
+    var act = document.querySelector('.sb-item.active'), detail = Array.prototype.filter.call(document.querySelectorAll('.v2d, [class*="drawer"], [class*="panel"]'), function (el) { return el.offsetParent !== null && el.id !== 'rbaiPanel' && !el.closest('#rbaiPanel') && el.innerText.length > 80; })[0];
+    var txt = (vis || w).innerText.replace(/\n{2,}/g, '\n').replace(/[ \t]{2,}/g, ' ');
+    var out = 'เมนู: ' + (act ? act.innerText.trim().replace(/\s+/g, ' ') : '-') + '\n' + txt.slice(0, max || 3000);
+    if (detail && (!vis || !vis.contains(detail))) out += '\n[หน้าต่างรายละเอียดที่เปิดอยู่]\n' + detail.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500);
+    return out;
+  }
+
   /* ── เครื่องมือ ── */
   var T = {
+    current_page: function () { return { screen: screen(7000) }; },
     list_products: function () { return { products: products(), note: 'ชื่อสินค้าที่ใช้ในแดชบอร์ด' }; },
     summary: function (a) {
       var pr = period(a.period), prod = matchProd(a.product), lv = a.level || (prod ? 'page' : 'product'), g = {}, tot = blank();
@@ -96,11 +108,12 @@
     ['budget_plan', 'แผนงบที่กรอกไว้ (ยอดเก่า → ยอดใหม่) ของวันใดวันหนึ่ง', { date: 'YYYY-MM-DD เว้นว่าง = วันนี้', product: 'ชื่อสินค้า', limit: 'จำนวนแถว' }],
     ['promo', 'ราคาและโปรโมชั่นขายจริงของสินค้า', { product: 'ชื่อสินค้า เว้นว่าง = ทั้งหมด' }],
     ['disabled_accounts', 'เช็คสดว่าบัญชีโฆษณาไหนถูกปิด/ใช้งานไม่ได้ (ช้า ~20 วิ)', {}]
+    ,['current_page', 'อ่านหน้าจอแดชบอร์ดที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ชื่อหน้า ตัวเลขบนการ์ด ตารางแคมเปญ หน้าต่างรายละเอียด)', {}]
   ].map(function (d) { var props = {}; Object.keys(d[2]).forEach(function (k) { props[k] = { type: 'string', description: d[2][k] }; }); return { type: 'function', function: { name: d[0], description: d[1], parameters: { type: 'object', properties: props, required: [] } } }; });
   async function run(name, args) {
     var f = T[name]; if (!f) return { error: 'ไม่มีเครื่องมือ ' + name };
     if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { args = {}; } }
     try { var out = await f(args || {}); var s = JSON.stringify(out); return s.length > 6000 ? s.slice(0, 6000) + '…(ตัดเหลือ 6000 ตัวอักษร)' : s; } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
   }
-  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd };
+  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd, screen: screen };
 })();
