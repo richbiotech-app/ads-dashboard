@@ -111,6 +111,12 @@
     add(true, esc(text), text, true); S.busy = true; paintMsgs();
     var out, llm = false;
     try {
+      var tun = /^https:\/\/[\w.-]+\.(trycloudflare\.com|[a-z]{2,})\/?$/i.test(text) && !/facebook\.com|fb\.watch/i.test(text);
+      if (tun) {
+        if (!isAdmin()) out = 'ตั้งลิงก์ AI ได้เฉพาะผู้ดูแลระบบ';
+        else { try { localStorage.setItem('rbAiUrl', text.replace(/\/+$/, '')); if (!localStorage.getItem('rbAiModel')) localStorage.setItem('rbAiModel', 'qwen3:14b'); } catch (e) {} await ping(); out = S.online ? '✅ ต่อ AI ของบริษัทแล้ว · ลองพิมพ์ถามได้เลย' : '💾 บันทึกลิงก์แล้ว แต่ยังติดต่อเครื่องไม่ได้ — เช็คว่าหน้าต่าง cloudflared ยังเปิดอยู่ ลิงก์ตรงกับที่ขึ้นล่าสุด และปิด-เปิด Ollama ใหม่หลังตั้ง OLLAMA_ORIGINS แล้ว'; }
+        S.busy = false; add(false, out); paintHead(); return;
+      }
       var pid = (text.match(/\d{15,20}/) || [])[0];
       if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
       else if (/^ค่าแอดวันนี้/.test(text)) out = spendToday(guessProd(text));
