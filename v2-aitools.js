@@ -106,9 +106,9 @@
     },
     promo: function (a) { var d = (window.promoV2 && promoV2.data) || [], q = norm(matchProd(a.product) || a.product); var L = d.filter(function (p) { return !q || norm(p.n).indexOf(q) >= 0 || (p.p || []).some(function (x) { return norm(x) === q; }); }); return { promos: L.map(function (p) { return { product: p.n, unit: p.u, sets: (p.t || []).map(function (r) { return { set: r[0], qty: r[1], price: r[2], per_unit: r0(r[2] / (r[1] || 1)), note: r[3] || '' }; }) }; }) }; },
     disabled_accounts: async function () {
-      var L = window.FB_ACCOUNTS_META || [], A = accMap(), bad = [];
-      for (var i = 0; i < L.length; i += 20) await Promise.all(L.slice(i, i + 20).map(async function (m) { try { var j = await fetch(FB_API + m.id + '?fields=account_status&access_token=' + (FB_TOKENS || {})[m.name]).then(function (r) { return r.json(); }); if (j.account_status && j.account_status !== 1) bad.push({ account: m.name, status: { 2: 'ถูกปิดใช้งาน', 3: 'ค้างชำระ', 7: 'รอตรวจ', 9: 'ช่วงผ่อนผัน', 100: 'รอปิด', 101: 'ปิดแล้ว' }[j.account_status] || j.account_status, product: (A[m.name] || {}).prod }); } catch (e) {} }));
-      return { checked: L.length, not_active: bad.length, accounts: bad.slice(0, 40) };
+      var L = window.FB_ACCOUNTS_META || [], A = accMap(), bad = [], act = 0, unk = 0;
+      for (var i = 0; i < L.length; i += 20) await Promise.all(L.slice(i, i + 20).map(async function (m) { try { var j = await fetch(FB_API + m.id + '?fields=account_status&access_token=' + (FB_TOKENS || {})[m.name]).then(function (r) { return r.json(); }); if (j.account_status === 1) act++; else if (!j.account_status) unk++; if (j.account_status && j.account_status !== 1) bad.push({ account: m.name, status: { 2: 'ถูกปิดใช้งาน', 3: 'ค้างชำระ', 7: 'รอตรวจ', 9: 'ช่วงผ่อนผัน', 100: 'รอปิด', 101: 'ปิดแล้ว' }[j.account_status] || j.account_status, product: (A[m.name] || {}).prod }); } catch (e) { unk++; } }));
+      var by = {}; bad.forEach(function (x) { by[x.status] = (by[x.status] || 0) + 1; }); return { note: 'นับจากบัญชีทั้งหมดในแดชบอร์ด · active = ใช้งานได้ · unreadable = เช็กไม่ได้ (token/สิทธิ์) ไม่ใช่ใช้งานได้', checked: L.length, active: act, not_active: bad.length, by_status: by, unreadable: unk, accounts_sample: bad.slice(0, 40) };
     }
   };
   var DEFS = [
