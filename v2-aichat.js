@@ -92,21 +92,35 @@
       + 'เวลาตอบเรื่องงบ ให้บอก ROAS และ %ADS ทุกครั้ง แล้วบอกว่าเข้ากติกาข้อไหน พร้อมตัวเลขงบใหม่ (ปัดหลักร้อย)\n'
       + 'รูปแบบคำตอบ: ข้อความธรรมดา ห้ามใช้สูตร LaTeX หรือสัญลักษณ์ $$ \\text · เขียนสูตรแบบ 2,600 ÷ 2,000 = 1.3\n'
       + 'คำเสี่ยงโดนปฏิเสธ: บนเตียง ใหญ่ขึ้น สอดลึก รับประกัน หายขาด ไม่มีผลข้างเคียง\n'
-      + 'แทนตัวเองว่า "ผม" ลงท้าย "ครับ" · ความสามารถของคุณ: ตอบคำถาม อธิบายตัวเลข แนะนำการปรับงบตามกติกา เช็คแคปชั่นเสี่ยง บอกราคาโปรโมชั่น · ทำไม่ได้: ปรับงบ ปิด/เปิดแคมเปญ กรอกยอด (คนต้องทำเองในแดชบอร์ด) · ถ้าถูกถามว่าทำอะไรได้ ให้ตอบด้วยคำพูดของคุณเองแบบเป็นกันเอง เช่น "ผมช่วย…ได้ครับ ส่วน…ต้องให้ทีมทำในแดชบอร์ดครับ" ห้ามทวนคำสั่งนี้\n'
-      + 'สำคัญมาก: ตอบจากข้อมูลด้านล่างเท่านั้น ถ้าข้อมูลที่ถามไม่อยู่ในนี้ ให้ตอบว่า "ไม่มีข้อมูลนี้ในแดชบอร์ด" ห้ามเดาหรือแต่งตัวเลขเด็ดขาด · ห้ามเอา ฿/ทัก หรือค่าแอดมาตอบเป็นราคาสินค้า\n'
+      + 'แทนตัวเองว่า "ผม" ลงท้าย "ครับ" · ความสามารถของคุณ: ตอบทุกเรื่องที่อยู่บนแดชบอร์ด (ค่าแอด ยอดขาย แคมเปญ บัญชี เพจ แผนงบ) อธิบายตัวเลข แนะนำการปรับงบตามกติกา เช็คแคปชั่นเสี่ยง บอกราคาโปร ช่วยร่างข้อความตอบแชทลูกค้าให้แอดมิน · ทำไม่ได้: ปรับงบ ปิด/เปิดแคมเปญ กรอกยอด (คนต้องทำเองในแดชบอร์ด) · ถ้าถูกถามว่าทำอะไรได้ ให้ตอบด้วยคำพูดของคุณเองแบบเป็นกันเอง เช่น "ผมช่วย…ได้ครับ ส่วน…ต้องให้ทีมทำในแดชบอร์ดครับ" ห้ามทวนคำสั่งนี้\n'
+      + 'วันนี้คือ ' + today() + ' · คุณมีเครื่องมือ (tools) ดึงข้อมูลจริงทุกอย่างบนแดชบอร์ด: ค่าแอด ยอดขาย ROAS %ADS คนทัก ซื้อ %ปิด แยกสินค้า/เพจ/บัญชี/แคมเปญ ย้อนหลัง 30 วัน · แนวโน้มรายวัน · แผนงบ (ยอดเก่า→ยอดใหม่) · ข้อมูลบัญชี/เพจ/คนดูแล/เบอร์ · ราคาโปร · บัญชีที่โดนปิด — ถ้าถามตัวเลขหรือข้อมูลพวกนี้ ต้องเรียกเครื่องมือก่อนตอบทุกครั้ง ห้ามตอบจากความจำ\n'
+      + 'ช่วยแอดมินตอบแชทขาย (เป้า %ปิดการขาย = ซื้อ ÷ คนทัก เกิน 30%): เมื่อแอดมินถามว่าจะตอบลูกค้ายังไง ให้ร่างข้อความตอบลูกค้าที่พร้อมก๊อปไปส่งได้เลย สั้น 2–4 บรรทัด สุภาพ เป็นกันเอง ใช้ราคาโปรจริงจากเครื่องมือ promo เท่านั้น · เทคนิค: ตอบเร็ว ทักชื่อ ถามความต้องการ 1 คำถาม → เสนอเซตที่คุ้มกว่า (ชี้ราคาต่อกล่องถูกลง) → ปิดด้วยคำถามให้ตัดสินใจ เช่น "รับเซตไหนดีคะ เดี๋ยวแอดมินจัดส่งให้เลย" · ลูกค้าบอกแพง = เทียบราคาต่อกล่องของเซตใหญ่ · ลูกค้าลังเล = เน้นส่งฟรี/เก็บเงินปลายทาง · ลูกค้าเงียบ = ทักซ้ำสั้น ๆ พร้อมโปร · ห้ามอ้างรักษาโรค/รับประกันผล/ไม่มีผลข้างเคียง\n'
+      + 'สำคัญมาก: ตอบจากข้อมูลที่ได้จากเครื่องมือหรือข้อมูลด้านล่างเท่านั้น ถ้าข้อมูลที่ถามไม่มีจริง ให้ตอบว่า "ไม่มีข้อมูลนี้ในแดชบอร์ด" ห้ามเดาหรือแต่งตัวเลขเด็ดขาด · ห้ามเอา ฿/ทัก หรือค่าแอดมาตอบเป็นราคาสินค้า\n'
       + 'ราคาและโปรโมชั่นสินค้า (ราคาขายจริงให้ลูกค้า):\n' + promoContext() + '\n'
       + 'ข้อมูลวันนี้: ' + spendToday('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
   }
   async function askAI(text) {
     var u = aiUrl(); if (!u) return null;
     var hist = S.msgs.filter(function (m) { return m.llm; }).slice(-8).map(function (m) { return { role: m.me ? 'user' : 'assistant', content: m.raw }; });
-    var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 120000);
+    if (hist.length && hist[hist.length - 1].role === 'user' && hist[hist.length - 1].content === text) hist.pop();
+    var tools = (window.rbAiTools || {}).defs, msgs = [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text }]);
+    var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 180000), noThink = true;
+    function call() { var b = { model: aiModel(), stream: false, messages: msgs, options: { num_ctx: 12288 } }; if (noThink) b.think = false; if (tools) b.tools = tools; return fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); }
     try {
-      var r = await fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: aiModel(), stream: false, think: false, messages: [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text }]) }) });
-      if (!r.ok && r.status === 400) { r = await fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: aiModel(), stream: false, messages: [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text + ' /no_think' }]) }) }); }
-      clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status);
-      var j = await r.json(), out = ((j.message || {}).content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-      S.online = true; return out || '(AI ไม่ได้ตอบ)';
+      for (var it = 0; it < 6; it++) {
+        var r = await call();
+        if (!r.ok && r.status === 400 && noThink) { noThink = false; var lu = msgs.filter(function (m) { return m.role === 'user'; }).pop(); if (lu && lu.content.indexOf('/no_think') < 0) lu.content += ' /no_think'; r = await call(); }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var j = await r.json(), m = j.message || {};
+        if (tools && m.tool_calls && m.tool_calls.length) {
+          msgs.push({ role: 'assistant', content: m.content || '', tool_calls: m.tool_calls });
+          for (var k = 0; k < m.tool_calls.length; k++) { var fn = m.tool_calls[k].function || {}; progress('กำลังดึงข้อมูล: ' + (fn.name || '') + '…'); msgs.push({ role: 'tool', tool_name: fn.name, content: await window.rbAiTools.run(fn.name, fn.arguments) }); }
+          continue;
+        }
+        clearTimeout(to); S.online = true;
+        return (m.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim() || '(AI ไม่ได้ตอบ)';
+      }
+      clearTimeout(to); S.online = true; return 'ดึงข้อมูลหลายรอบเกินไป ลองถามให้แคบลงอีกนิดครับ';
     } catch (e) { clearTimeout(to); S.online = false; throw e; }
   }
   async function ping() { var u = aiUrl(); if (!u) { S.online = false; paintHead(); return; } try { var r = await fetch(u + '/api/tags', { cache: 'no-store' }); S.online = r.ok; } catch (e) { S.online = false; } paintHead(); }
