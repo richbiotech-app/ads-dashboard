@@ -70,7 +70,10 @@
   /* ── AI ของบริษัท (Ollama) ── */
   function sysPrompt() {
     return 'คุณชื่อ MosquitoYung ผู้ช่วยทีมยิงแอด Facebook ของบริษัท Richbiotech ตอบภาษาไทย สั้น กระชับ ตรงประเด็น\n'
-      + 'กติกาทีม: ยิงแอดเข้า Messenger (สนทนา / การซื้อผ่านข้อความ) · งบตลอดชีพแบบสะสม ตัวใหม่ ฿200 · %ADS = ค่าแอด ÷ ยอดขาย (เจ้าขุนเส้น 56%) · ROAS ≥ 2 ห้ามปิด · ฿/ซื้อ ≤ 150 ห้ามปิด · %ADS เกินเส้น เพิ่มงบได้ไม่เกิน ×1.2 · ปิดการขายเป้า 26% ของทัก\n'
+      + 'กติกาทีม: ยิงแอดเข้า Messenger (สนทนา / การซื้อผ่านข้อความ) · งบตลอดชีพแบบสะสม ตัวใหม่ ฿200 · %ADS = ค่าแอด ÷ ยอดขาย × 100 (เจ้าขุนเส้น 56%) · ปิดการขายเป้า 26% ของทัก\n'
+      + 'กติกาปรับงบตาม ROAS (ROAS = ยอดขาย ÷ ค่าแอด):\n- ROAS ต่ำกว่า 1.0 = ขาดทุน → ลดงบ หรือปิด (ถ้ายิงมาเกิน 3 วันแล้ว)\n- ROAS 1.0–1.59 = ยังไม่คุ้ม → ห้ามเพิ่มงบ ให้คงไว้ หรือลด 10–20%\n- ROAS 1.6–1.99 = ดี → เพิ่มงบน้อย +10–20%\n- ROAS 2.0 ขึ้นไป = ดีมาก → เพิ่มงบเยอะ +30–50% และห้ามปิด\n- ข้อยกเว้น: ถ้า %ADS รวมของสินค้าเกินเส้น เพิ่มได้ไม่เกิน ×1.2 · ฿/ซื้อ ≤ 150 ห้ามปิด · แคมเปญใหม่ยิงไม่ถึง 3 วัน ห้ามปิด\n'
+      + 'เวลาตอบเรื่องงบ ให้บอก ROAS และ %ADS ทุกครั้ง แล้วบอกว่าเข้ากติกาข้อไหน พร้อมตัวเลขงบใหม่ (ปัดหลักร้อย)\n'
+      + 'รูปแบบคำตอบ: ข้อความธรรมดา ห้ามใช้สูตร LaTeX หรือสัญลักษณ์ $$ \\text · เขียนสูตรแบบ 2,600 ÷ 2,000 = 1.3\n'
       + 'คำเสี่ยงโดนปฏิเสธ: บนเตียง ใหญ่ขึ้น สอดลึก รับประกัน หายขาด ไม่มีผลข้างเคียง\n'
       + 'ถ้าไม่รู้หรือไม่มีข้อมูล ให้บอกว่าไม่รู้ ห้ามเดาตัวเลข · ห้ามบอกว่าได้ปรับงบหรือปิดแคมเปญแล้ว (คุณทำไม่ได้)\n'
       + 'ข้อมูลวันนี้: ' + spendToday('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
@@ -80,7 +83,8 @@
     var hist = S.msgs.filter(function (m) { return m.llm; }).slice(-8).map(function (m) { return { role: m.me ? 'user' : 'assistant', content: m.raw }; });
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 120000);
     try {
-      var r = await fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: aiModel(), stream: false, messages: [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text }]) }) });
+      var r = await fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: aiModel(), stream: false, think: false, messages: [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text }]) }) });
+      if (!r.ok && r.status === 400) { r = await fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: aiModel(), stream: false, messages: [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text + ' /no_think' }]) }) }); }
       clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status);
       var j = await r.json(), out = ((j.message || {}).content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
       S.online = true; return out || '(AI ไม่ได้ตอบ)';
