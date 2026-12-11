@@ -84,6 +84,15 @@
   }
   function promoContext() { return promos().map(function (p) { return p.n + ' (ต่อ' + (p.u || 'ชิ้น') + '): ' + (p.t || []).map(function (r) { return r[0] + ' ' + r[2] + ' บาท'; }).join(', '); }).join('\n'); }
 
+  function quickSummary(prod, text) {
+    var pd = /เมื่อวาน/.test(text) ? 'yesterday' : (/(\d+)\s*วัน/.exec(text) ? /(\d+)\s*วัน/.exec(text)[1] + 'd' : (/สัปดาห์|อาทิตย์/.test(text) ? '7d' : (/เดือน/.test(text) ? '30d' : 'today')));
+    var s = rbAiTools._T.summary({ product: prod, period: pd, level: 'page' }), k = s.total;
+    if (!k.spend) return 'ไม่มีข้อมูลค่าแอดของ <b>' + esc(prod) + '</b> ช่วง ' + esc(s.period);
+    var lbl = { today: 'วันนี้ (ถึง ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.)', yesterday: 'เมื่อวาน' }[pd] || ('ย้อนหลัง ' + pd.replace('d', ' วัน'));
+    return '<b>' + esc(prod) + ' · ' + lbl + '</b><table class="rbai-tb"><tr><td>ค่าแอด</td><td><b>฿' + fmt(k.spend) + '</b></td></tr><tr><td>ยอดขาย (FB)</td><td>฿' + fmt(k.revenue) + '</td></tr><tr><td>ROAS</td><td><b>' + k.roas + '</b></td></tr><tr><td>%ADS</td><td>' + k.pct_ads + '</td></tr><tr><td>คนทัก</td><td>' + fmt(k.chats) + ' (฿' + k.cost_per_chat + '/ทัก)</td></tr><tr><td>ซื้อ</td><td>' + fmt(k.purchases) + ' (฿' + k.cost_per_purchase + '/ซื้อ)</td></tr><tr><td>ปิดการขาย</td><td>' + k.close_rate + '</td></tr></table>'
+      + (s.rows.length > 1 ? '<div class="rbai-dim">เพจที่ใช้เงินมากสุด: ' + s.rows.slice(0, 3).map(function (r) { return esc(r.name) + ' ฿' + fmt(r.spend) + ' (ROAS ' + r.roas + ')'; }).join(' · ') + '</div>' : '') + '<div class="rbai-dim">ยอดขาย = ที่ Facebook นับ</div>';
+  }
+
   /* กรอกยอดบัญชีที่เปิดอยู่ — ใช้ปุ่ม 🤖 AI กรอกยอดอัตโนมัติ ของหน้านั้น (มีกล่องยืนยันก่อนเขียนจริง) */
   function fillHere() {
     var b = Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return /AI กรอกยอดอัตโนมัติ/.test(x.textContent) && x.offsetParent !== null; })[0];
@@ -96,7 +105,7 @@
   /* ── AI ของบริษัท (Ollama) ── */
   function sysPrompt() {
     return 'คุณชื่อ MosquitoYung ผู้ช่วยทีมยิงแอด Facebook ของบริษัท Richbiotech ตอบภาษาไทย สั้น กระชับ ตรงประเด็น\n'
-      + 'กติกาทีม: ยิงแอดเข้า Messenger (สนทนา / การซื้อผ่านข้อความ) · งบตลอดชีพแบบสะสม ตัวใหม่ ฿200 · %ADS = ค่าแอด ÷ ยอดขาย × 100 (เจ้าขุนเส้น 56%) · ปิดการขายเป้า 26% ของทัก\n'
+      + 'กติกาทีม: ยิงแอดเข้า Messenger (สนทนา / การซื้อผ่านข้อความ) · งบตลอดชีพแบบสะสม ตัวใหม่ ฿200 · %ADS = ค่าแอด ÷ ยอดขาย × 100 (เจ้าขุนเส้น 56%) · ปิดการขาย (ซื้อ ÷ ทัก) เป้าเกิน 30%\n'
       + 'กติกาปรับงบตาม ROAS (ROAS = ยอดขาย ÷ ค่าแอด) — ROAS เกิน 1 ยังไม่แปลว่ากำไร เพราะยอดขายต้องจ่ายต้นทุนสินค้า ค่าพนักงาน (แอดมิน/แพ็ค/ส่ง) อีก จึงต้อง ROAS 1.6 ขึ้นไปถึงคุ้มที่จะเพิ่มงบ:\n- ROAS ต่ำกว่า 1.0 = ขาดทุน → ลดงบ หรือปิด (ถ้ายิงมาเกิน 3 วันแล้ว)\n- ROAS 1.0–1.59 = ยังไม่คุ้ม → ห้ามเพิ่มงบ ให้คงไว้ หรือลด 10–20%\n- ROAS 1.6–1.99 = ดี → เพิ่มงบน้อย +10–20%\n- ROAS 2.0 ขึ้นไป = ดีมาก → เพิ่มงบเยอะ +30–50% และห้ามปิด\n- ข้อยกเว้น: ถ้า %ADS รวมของสินค้าเกินเส้น เพิ่มได้ไม่เกิน ×1.2 · ฿/ซื้อ ≤ 150 ห้ามปิด · แคมเปญใหม่ยิงไม่ถึง 3 วัน ห้ามปิด\n'
       + 'เวลาตอบเรื่องงบ ให้บอก ROAS และ %ADS ทุกครั้ง แล้วบอกว่าเข้ากติกาข้อไหน พร้อมตัวเลขงบใหม่ (ปัดหลักร้อย)\n'
       + 'รูปแบบคำตอบ: ข้อความธรรมดา ห้ามใช้สูตร LaTeX หรือสัญลักษณ์ $$ \\text · เขียนสูตรแบบ 2,600 ÷ 2,000 = 1.3\n'
@@ -107,7 +116,7 @@
       + 'ถ้าสั่ง "วิเคราะห์หน้านี้/บัญชีนี้": ดูชื่อบัญชีจากหน้าจอ แล้วเรียก campaigns(account=บัญชีนั้น, period=3d) + history(account=บัญชีนั้น, days=7) + learned_rules(สินค้า) แล้วสรุปทีละแคมเปญ: ROAS 3 วัน · แนวโน้ม · ที่เคยปรับแล้วได้ผลไหม · เสนอยอดใหม่ (ปัดหลักร้อย ขั้นต่ำ 200 หรือ ปิด) ตามกติกา ROAS และสไตล์ที่แอดมินเคยตัดสินใจ · ปิดท้ายบอกว่าสั่ง "กรอกยอดหน้านี้" ได้\n'
       + 'สำคัญมาก: ตอบจากข้อมูลที่ได้จากเครื่องมือหรือข้อมูลด้านล่างเท่านั้น ถ้าข้อมูลที่ถามไม่มีจริง ให้ตอบว่า "ไม่มีข้อมูลนี้ในแดชบอร์ด" ห้ามเดาหรือแต่งตัวเลขเด็ดขาด · ห้ามเอา ฿/ทัก หรือค่าแอดมาตอบเป็นราคาสินค้า\n'
       + 'ราคาและโปรโมชั่นสินค้า (ราคาขายจริงให้ลูกค้า):\n' + promoContext() + '\n'
-      + 'หน้าที่ผู้ใช้กำลังดูอยู่ตอนนี้ (อ่านจากจอ ใช้ตอบคำถามแบบ "หน้านี้" "บัญชีนี้" "แคมเปญนี้" "ตัวนี้"):\n' + ((window.rbAiTools && rbAiTools.screen) ? rbAiTools.screen(2500) : '-') + '\n'
+      + 'หน้าที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ใช้เฉพาะตอบคำถามแบบ "หน้านี้" "บัญชีนี้" · ตัวเลขบนจอเป็นของบัญชีหรือแคมเปญเดียว ห้ามเอาไปตอบยอดรวมของสินค้า ต้องเรียก summary แทน · อยากเห็นรายละเอียดเพิ่มให้เรียก current_page):\n' + ((window.rbAiTools && rbAiTools.screen) ? rbAiTools.screen(900, true) : '-') + '\n'
       + 'ข้อมูลวันนี้: ' + spendToday('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
   }
   async function askAI(text) {
@@ -162,7 +171,9 @@
         S.busy = false; add(false, out); paintHead(); return;
       }
       var pid = (text.match(/\d{15,20}/) || [])[0];
-      if (/กรอกยอด|กรอกงบ|ลงยอด/.test(text) && text.length < 60) out = fillHere();
+      var qp = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
+      if (qp && /ใช้เงิน|ค่าแอด|ยอดขาย|roas|%ads|ทัก|ปิดการขาย|สรุปยอด/i.test(text) && !/หน้านี้|บัญชีนี้|แคมเปญนี้|ตัวนี้|วิเคราะห์|ควร|ทำไม|เพราะ/.test(text) && text.length < 80) out = quickSummary(qp, text);
+      else if (/กรอกยอด|กรอกงบ|ลงยอด/.test(text) && text.length < 60) out = fillHere();
       else if (/ราคา|โปร|promo|price/i.test(text) && promoAnswer(text)) out = promoAnswer(text);
       else if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
       else if (/^ค่าแอดวันนี้/.test(text)) out = spendToday(guessProd(text));
