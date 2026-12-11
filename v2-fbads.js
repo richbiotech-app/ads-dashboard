@@ -154,7 +154,7 @@
     h += '<div class="v2-actions"><button onclick="fbV2.old()">ย้ายไปเพจอื่น / สถานะบัญชี / Ad Creatives (หน้าเดิม)</button></div>';
     h += '<section class="v2-card v2-tablecard"><div class="v2-tablehead"><h2>แคมเปญ (' + camps.length + ')</h2><span class="v2-dim">ช่องสีเหลือง = แผนงบวันนี้ ' + T + '</span><button onclick="fbV2.aiFill(this)" title="ใช้กติกาเดียวกับหน้า AI วิเคราะห์ Ads · กรอกเฉพาะแคมเปญที่ยังว่าง" style="margin-left:12px;background:#1877F2;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">🤖 AI กรอกยอดอัตโนมัติ</button></div><div class="v2-scroll"><table class="v2-table v2-camp"><thead><tr><th>สถานะ</th><th>แคมเปญ</th><th class="r">ค่าแอด</th><th class="r">CTR</th><th class="r">ทัก</th><th class="r">฿/ทัก</th><th class="r">ซื้อ</th><th class="c">ROAS</th><th class="r">฿/ซื้อ</th><th class="v2-plan c" colspan="3">ยอดเก่า → ยอดใหม่</th><th class="c">จัดการ</th></tr></thead><tbody>';
     if (!camps.length) h += '<tr><td colspan="13" class="c v2-dim">ไม่มีแคมเปญในช่วงนี้</td></tr>';
-    loadBud(S.acc);
+    loadBud(S.acc); loadDel(S.acc);
     camps.forEach(function (c) {
       var st = c.info.status || '', on = st === 'ACTIVE', id = c.info.id || '', ended = on && !live(c.info);
       var note = (window._fbNotes && _fbNotes[T] && _fbNotes[T][c.name]) || { old: '', new: '' };
@@ -163,7 +163,7 @@
       var stLabel = ended ? 'จบแล้ว' : on ? (c.a.spend ? 'ใช้งาน' : 'เปิด · ยังไม่ใช้เงิน') : (st === 'PAUSED' ? 'ปิดอยู่' : (st || '–'));
       var stTone = ended ? 'mute' : on ? (c.a.spend ? 'good' : 'warn') : 'mute';
       var nm = jsq(c.name);
-      h += '<tr data-camp="' + esc(c.name) + '"><td>' + pill(stLabel, stTone) + '</td><td class="v2-cname"><button class="v2-link v2-ell" title="' + esc(c.name) + '" onclick="event.stopPropagation();fbV2.detail(\'' + nm + '\',\'' + id + '\')">' + esc(c.name) + '</button></td><td class="r"><b>' + (c.a.spend ? baht(c.a.spend) : '–') + '</b>' + (id ? '<div class="v2-bud" data-cid="' + esc(id) + '">' + budTxt(S.acc, id) + '</div>' : '') + '</td><td class="r">' + (c.a.imp ? c.a.ctr.toFixed(2) + '%' : '–') + '</td><td class="r">' + (c.a.chat ? int(c.a.chat) : '–') + '</td><td class="r">' + (c.a.chat ? baht(c.a.cpc) : '–') + '</td><td class="r">' + (c.a.buy ? int(c.a.buy) : '–') + '</td><td class="c">' + roasPill(c.a) + '</td><td class="r">' + cpaPill(c.a) + '</td>';
+      h += '<tr data-camp="' + esc(c.name) + '"><td data-stc="' + esc(id) + '" data-on="' + (on ? 1 : 0) + '" data-sp="' + (c.a.spend ? 1 : 0) + '" data-end="' + (ended ? 1 : 0) + '">' + pill(stLabel, stTone) + '</td><td class="v2-cname"><button class="v2-link v2-ell" title="' + esc(c.name) + '" onclick="event.stopPropagation();fbV2.detail(\'' + nm + '\',\'' + id + '\')">' + esc(c.name) + '</button></td><td class="r"><b>' + (c.a.spend ? baht(c.a.spend) : '–') + '</b>' + (id ? '<div class="v2-bud" data-cid="' + esc(id) + '">' + budTxt(S.acc, id) + '</div>' : '') + '</td><td class="r">' + (c.a.imp ? c.a.ctr.toFixed(2) + '%' : '–') + '</td><td class="r">' + (c.a.chat ? int(c.a.chat) : '–') + '</td><td class="r">' + (c.a.chat ? baht(c.a.cpc) : '–') + '</td><td class="r">' + (c.a.buy ? int(c.a.buy) : '–') + '</td><td class="c">' + roasPill(c.a) + '</td><td class="r">' + cpaPill(c.a) + '</td>';
       h += '<td class="v2-plan"><input aria-label="ยอดเก่า" data-field="old" value="' + esc(note.old || '') + '" placeholder="เก่า" onchange="fbV2.note(\'' + nm + '\',\'old\',this.value)"></td><td class="v2-plan"><input aria-label="ยอดใหม่" data-field="new" value="' + esc(note['new'] || '') + '" placeholder="ใหม่" onchange="fbV2.note(\'' + nm + '\',\'new\',this.value)"></td><td class="v2-plan">' + (chg ? pill(chg, ct) : '') + '</td>';
       h += '<td class="c v2-btns">' + (id ? '<button onclick="event.stopPropagation();fbV2.budget(\'' + nm + '\',\'' + id + '\')">งบ</button><button onclick="event.stopPropagation();fbV2.toggle(\'' + nm + '\',\'' + id + '\',' + on + ')">' + (on ? 'ปิด' : 'เปิด') + '</button>' : '') + '</td></tr>';
     });
@@ -203,6 +203,54 @@
     return 'ตลอดชีพ ' + baht(x.l / 100) + (endD ? ' ถึง ' + (+endD.slice(8)) + '/' + (+endD.slice(5, 7)) : '');
   }
   function paintBud(acc) { if (acc !== S.acc) return; document.querySelectorAll('.v2-bud[data-cid]').forEach(function (el) { var tx = budTxt(acc, el.getAttribute('data-cid')); if (el.textContent !== tx) { el.textContent = tx; var bx = (BUD[acc] || {})[el.getAttribute('data-cid')]; el.title = bx ? ((bx.d > 0 ? 'งบรายวัน ' : 'งบตลอดชีพ (สะสม) ') + baht((bx.d || bx.l) / 100) + (bx.end ? ' · จบ ' + String(bx.end).slice(0, 10) : '') + ' · ดึงจาก Facebook') : ''; if (tx) { el.classList.remove('v2-bud-new'); void el.offsetWidth; el.classList.add('v2-bud-new'); } } }); }
+  /* สถานะการนำส่งแบบตัวจัดการโฆษณา (11 ธ.ค.): ไม่ได้นำส่ง / ถูกปฏิเสธ / ข้อผิดพลาดการชำระเงิน / กำลังตรวจสอบ / มีปัญหา */
+  var DEL = {}, DELAT = {};
+  function loadDel(acc, force) {
+    if (!acc) return;
+    if (!force && DELAT[acc] && Date.now() - DELAT[acc] < 180000) { setTimeout(function () { paintDel(acc); }, 50); return; }
+    DELAT[acc] = Date.now(); var id = actOf(acc); if (!id || !window.FB_API) return;
+    var tok = (window.FB_TOKENS && window.FB_TOKENS[acc]) || window.FB_TOKEN, q = 'access_token=' + encodeURIComponent(tok);
+    var get = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return {}; }); };
+    var pages = async function (u) { var out = [], n = 0; while (u && n < 8) { var j = await get(u); if (j.error) return out.length ? out : null; out = out.concat(j.data || []); u = j.paging && j.paging.next; n++; } return out; };
+    var F = encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'PAUSED', 'DISAPPROVED', 'WITH_ISSUES', 'PENDING_REVIEW', 'IN_PROCESS', 'PENDING_BILLING_INFO', 'PREAPPROVED', 'ADSET_PAUSED', 'CAMPAIGN_PAUSED'] }]));
+    Promise.all([
+      get(window.FB_API + id + '?fields=account_status&' + q),
+      pages(window.FB_API + id + '/ads?fields=campaign_id,effective_status&limit=500&filtering=' + F + '&' + q),
+      pages(window.FB_API + id + '/campaigns?fields=id,effective_status&limit=500&' + q)
+    ]).then(function (rs) {
+      var d = { acct: rs[0].account_status || 0, ads: {}, camp: {}, ok: !!rs[1] };
+      (rs[1] || []).forEach(function (a) {
+        var c = d.ads[a.campaign_id] || (d.ads[a.campaign_id] = { on: 0, bad: 0, rev: 0, iss: 0, bill: 0, n: 0 }), e = a.effective_status; c.n++;
+        if (e === 'ACTIVE' || e === 'PREAPPROVED') c.on++; else if (e === 'DISAPPROVED') c.bad++; else if (e === 'PENDING_REVIEW' || e === 'IN_PROCESS') c.rev++; else if (e === 'WITH_ISSUES') c.iss++; else if (e === 'PENDING_BILLING_INFO') c.bill++;
+      });
+      (rs[2] || []).forEach(function (c) { d.camp[c.id] = c.effective_status; });
+      DEL[acc] = d; paintDel(acc);
+    });
+  }
+  function delOf(acc, cid, b) {
+    var d = DEL[acc]; if (!d) return null;
+    if (d.acct === 2) return ['บัญชีถูกปิด', 'bad'];
+    if (d.acct === 3 || d.acct === 9) return ['ข้อผิดพลาดการชำระเงิน', 'bad'];
+    if (!b.on || b.ended || !cid) return null;
+    var ce = d.camp[cid];
+    if (ce === 'WITH_ISSUES') return ['มีปัญหา', 'bad'];
+    if (ce === 'IN_PROCESS') return ['กำลังดำเนินการ', 'warn'];
+    if (!d.ok) return null;
+    var a = d.ads[cid] || { on: 0, bad: 0, rev: 0, iss: 0, bill: 0, n: 0 };
+    if (a.bill) return ['ข้อผิดพลาดการชำระเงิน', 'bad'];
+    if (a.on) return a.bad ? [(b.spend ? 'ใช้งาน' : 'เปิด · ยังไม่ใช้เงิน') + ' · ปฏิเสธ ' + a.bad, b.spend ? 'good' : 'warn'] : null;
+    if (a.rev) return ['กำลังตรวจสอบ', 'warn'];
+    if (a.bad) return ['ถูกปฏิเสธ', 'bad'];
+    if (a.iss) return ['มีปัญหา', 'bad'];
+    return ['ไม่ได้นำส่ง', 'warn'];
+  }
+  function paintDel(acc) {
+    if (acc !== S.acc) return;
+    document.querySelectorAll('td[data-stc]').forEach(function (td) {
+      var r = delOf(acc, td.getAttribute('data-stc'), { on: td.getAttribute('data-on') === '1', spend: td.getAttribute('data-sp') === '1', ended: td.getAttribute('data-end') === '1' });
+      if (r) { td.innerHTML = pill(r[0], r[1]); td.title = 'สถานะการนำส่งจาก Facebook (เหมือนตัวจัดการโฆษณา)'; }
+    });
+  }
   function loadBud(acc, force) {
     if (!acc || (!force && BUDAT[acc] && Date.now() - BUDAT[acc] < 120000)) { setTimeout(function () { paintBud(acc); }, 0); return; }
     BUDAT[acc] = Date.now(); var id = actOf(acc); if (!id || !window.FB_API) return;
