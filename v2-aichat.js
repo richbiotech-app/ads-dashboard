@@ -67,6 +67,23 @@
       + '<div class="rbai-dim">สถานะแอด: ' + Object.keys(st).map(function (k) { return esc(k) + ' ' + st[k]; }).join(' · ') + '</div>';
   }
 
+  /* ── ราคา/โปรโมชั่น (จากหน้า ราคาและโปรโมชั่นสินค้า · promoV2.data) ── */
+  var ALIAS = { 'โอลิมพลัส': 'Olymplus', 'โอลิม': 'Olymplus', 'olymplus max': 'OlymplusMax', 'โอลิมพลัสแม็กซ์': 'OlymplusMax', 'โอลิมแม็กซ์': 'OlymplusMax', 'ดราก้อน': 'Dragon Blood', 'ดราก้อนบลัด': 'Dragon Blood', 'วูล์ฟ': 'WOLF+', 'วูฟ': 'WOLF+', 'เดอะลอร์ด': 'THE LORD', 'ลอร์ด': 'THE LORD', 'เฮฟเว่น': 'Heaven Plus+', 'เฮเว่น': 'Heaven Plus+', 'จูโด': 'JUDO', 'โซพิ้งค์': 'So Pink', 'โซพิงค์': 'So Pink', 'sopink': 'So Pink', 'ลีฟแคร์': 'Liv Care', 'บลิง': 'Bling Blink + Syn Biome', 'ซินไบโอม': 'Bling Blink + Syn Biome', 'jk': 'เจ้าขุน (JK)', 'db': 'Dragon Blood (DB)' };
+  function promos() { var d = window.promoV2 && promoV2.data; return Array.isArray(d) ? d : []; }
+  function findPromo(text) {
+    var q = String(text || '').toLowerCase(), L = promos(), hit = [];
+    Object.keys(ALIAS).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) { if (q.indexOf(k) >= 0) { var n = ALIAS[k].toLowerCase(); L.forEach(function (p) { if (p.n.toLowerCase().indexOf(n) === 0 && hit.indexOf(p) < 0) hit.push(p); }); q = q.split(k).join(' '); } });
+    L.forEach(function (p) { var keys = [p.n].concat(p.p || []).map(function (x) { return String(x).toLowerCase().replace(/\s*\(.*\)/, ''); }); if (keys.some(function (k) { return k.length > 2 && q.indexOf(k) >= 0; }) && hit.indexOf(p) < 0) hit.push(p); });
+    if (hit.length > 1) { var ex = hit.filter(function (p) { return /max/i.test(p.n); }); if (ex.length && !/max|แม็กซ์/i.test(text)) hit = hit.filter(function (p) { return !/max/i.test(p.n); }); }
+    return hit;
+  }
+  function promoText(p) { return p.txt || (p.t || []).map(function (r) { return '👉 ' + r[0] + ' ราคา ' + Number(r[2]).toLocaleString('en-US') + '.-' + (r[3] ? ' ' + r[3] : ''); }).join('\n'); }
+  function promoAnswer(text) {
+    var H = findPromo(text); if (!H.length) return null;
+    return H.map(function (p) { return '<b>' + esc(p.n) + '</b> (ต่อ' + esc(p.u || 'ชิ้น') + ')<br>' + esc(promoText(p)).replace(/\n/g, '<br>') + '<div class="rbai-dim">' + (p.t || []).map(function (r) { return esc(r[0]) + ' = ฿' + Math.round(r[2] / (r[1] || 1)) + '/' + esc(p.u || 'ชิ้น'); }).join(' · ') + '</div>'; }).join('<hr style="border:0;border-top:1px solid #E2E8F0;margin:8px 0">') + '<div class="rbai-dim">ข้อมูลจากหน้า "ราคาและโปรโมชั่นสินค้า"</div>';
+  }
+  function promoContext() { return promos().map(function (p) { return p.n + ' (ต่อ' + (p.u || 'ชิ้น') + '): ' + (p.t || []).map(function (r) { return r[0] + ' ' + r[2] + ' บาท'; }).join(', '); }).join('\n'); }
+
   /* ── AI ของบริษัท (Ollama) ── */
   function sysPrompt() {
     return 'คุณชื่อ MosquitoYung ผู้ช่วยทีมยิงแอด Facebook ของบริษัท Richbiotech ตอบภาษาไทย สั้น กระชับ ตรงประเด็น\n'
@@ -75,7 +92,9 @@
       + 'เวลาตอบเรื่องงบ ให้บอก ROAS และ %ADS ทุกครั้ง แล้วบอกว่าเข้ากติกาข้อไหน พร้อมตัวเลขงบใหม่ (ปัดหลักร้อย)\n'
       + 'รูปแบบคำตอบ: ข้อความธรรมดา ห้ามใช้สูตร LaTeX หรือสัญลักษณ์ $$ \\text · เขียนสูตรแบบ 2,600 ÷ 2,000 = 1.3\n'
       + 'คำเสี่ยงโดนปฏิเสธ: บนเตียง ใหญ่ขึ้น สอดลึก รับประกัน หายขาด ไม่มีผลข้างเคียง\n'
-      + 'ถ้าไม่รู้หรือไม่มีข้อมูล ให้บอกว่าไม่รู้ ห้ามเดาตัวเลข · ห้ามบอกว่าได้ปรับงบหรือปิดแคมเปญแล้ว (คุณทำไม่ได้)\n'
+      + 'สิ่งที่คุณทำได้: ตอบคำถาม อธิบายตัวเลข แนะนำการปรับงบตามกติกา เช็คแคปชั่นเสี่ยง บอกราคาโปรโมชั่น · สิ่งที่คุณทำไม่ได้: ปรับงบ ปิด/เปิดแคมเปญ กรอกยอด (คนต้องทำเองในแดชบอร์ด) · ถ้าถูกถามว่าทำอะไรได้ ให้ตอบตามนี้\n'
+      + 'สำคัญมาก: ตอบจากข้อมูลด้านล่างเท่านั้น ถ้าข้อมูลที่ถามไม่อยู่ในนี้ ให้ตอบว่า "ไม่มีข้อมูลนี้ในแดชบอร์ด" ห้ามเดาหรือแต่งตัวเลขเด็ดขาด · ห้ามเอา ฿/ทัก หรือค่าแอดมาตอบเป็นราคาสินค้า\n'
+      + 'ราคาและโปรโมชั่นสินค้า (ราคาขายจริงให้ลูกค้า):\n' + promoContext() + '\n'
       + 'ข้อมูลวันนี้: ' + spendToday('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
   }
   async function askAI(text) {
@@ -118,7 +137,8 @@
         S.busy = false; add(false, out); paintHead(); return;
       }
       var pid = (text.match(/\d{15,20}/) || [])[0];
-      if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
+      if (/ราคา|โปร|promo|price/i.test(text) && promoAnswer(text)) out = promoAnswer(text);
+      else if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
       else if (/^ค่าแอดวันนี้/.test(text)) out = spendToday(guessProd(text));
       else if (/โดนปิด|ปิดใช้งาน|บัญชี.*ปิด/.test(text) && text.length < 40) out = await disabledNow();
       else if (pid && /ลิงก์|คลิป|โพสต์|link/i.test(text)) out = await clipLink(pid);
@@ -145,7 +165,7 @@
     try { localStorage.setItem('rbAiUrl', u.trim()); localStorage.setItem('rbAiModel', m.trim() || 'qwen3:14b'); } catch (e) {}
     ping();
   }
-  var CHIPS = [['💰 ค่าแอดวันนี้', 'ค่าแอดวันนี้'], ['⛔ บัญชีโดนปิด', 'บัญชีโดนปิด'], ['🎬 หาลิงก์คลิป', '']];
+  var CHIPS = [['💰 ค่าแอดวันนี้', 'ค่าแอดวันนี้'], ['🏷️ ราคาโปร', ''], ['⛔ บัญชีโดนปิด', 'บัญชีโดนปิด'], ['🎬 หาลิงก์คลิป', '']];
   function install() {
     if (!document.body || document.getElementById('rbaiFab')) return;
     var f = document.createElement('button'); f.id = 'rbaiFab'; f.setAttribute('aria-label', 'ถาม MosquitoYung'); f.onclick = function () { toggle(); };
@@ -153,7 +173,7 @@
     var p = document.createElement('div'); p.id = 'rbaiPanel';
     p.innerHTML = '<div class="rbai-head"><div class="rbai-av">MY</div><div style="flex:1;min-width:0"><b>MosquitoYung</b><div id="rbaiStat" class="rbai-stat"></div></div><button title="ตั้งค่า AI บริษัท" onclick="rbAiChat.settings()">⚙</button><button title="ปิด" onclick="rbAiChat.toggle(false)">✕</button></div>'
       + '<div id="rbaiBody" class="rbai-body"></div>'
-      + '<div class="rbai-chips">' + CHIPS.map(function (c) { return '<button onclick="' + (c[1] ? 'rbAiChat.send(\'' + c[1] + '\')' : 'var i=document.getElementById(\'rbaiInp\');i.placeholder=\'วางเลขโพสต์ เช่น 122157878468986570\';i.focus()') + '">' + c[0] + '</button>'; }).join('') + '</div>'
+      + '<div class="rbai-chips">' + CHIPS.map(function (c) { return '<button onclick="' + (c[1] ? 'rbAiChat.send(\'' + c[1] + '\')' : (/ราคา/.test(c[0]) ? 'var i=document.getElementById(\'rbaiInp\');i.value=\'ราคาโปร \';i.focus()' : 'var i=document.getElementById(\'rbaiInp\');i.placeholder=\'วางเลขโพสต์ เช่น 122157878468986570\';i.focus()')) + '">' + c[0] + '</button>'; }).join('') + '</div>'
       + '<form class="rbai-in" onsubmit="rbAiChat.send(document.getElementById(\'rbaiInp\').value);return false"><input id="rbaiInp" autocomplete="off" placeholder="พิมพ์ถาม… เช่น ค่าแอดวันนี้ ขุนแผน"><button type="submit" aria-label="ส่ง">➤</button></form>';
     document.body.appendChild(p); document.body.appendChild(f); paintHead();
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.open) toggle(false); });
