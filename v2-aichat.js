@@ -82,7 +82,7 @@
     var H = findPromo(text); if (!H.length) return null;
     return H.map(function (p) { return '<b>' + esc(p.n) + '</b> (ต่อ' + esc(p.u || 'ชิ้น') + ')<br>' + esc(promoText(p)).replace(/\n/g, '<br>') + '<div class="rbai-dim">' + (p.t || []).map(function (r) { return esc(r[0]) + ' = ฿' + Math.round(r[2] / (r[1] || 1)) + '/' + esc(p.u || 'ชิ้น'); }).join(' · ') + '</div>'; }).join('<hr style="border:0;border-top:1px solid #E2E8F0;margin:8px 0">') + '<div class="rbai-dim">ข้อมูลจากหน้า "ราคาและโปรโมชั่นสินค้า"</div>';
   }
-  function promoContext() { return promos().map(function (p) { return p.n + ' (ต่อ' + (p.u || 'ชิ้น') + '): ' + (p.t || []).map(function (r) { return r[0] + ' ' + r[2] + ' บาท'; }).join(', '); }).join('\n'); }
+  function promoContext() { return promos().map(function (p) { return p.n + ' (ต่อ' + (p.u || 'ชิ้น') + '): ' + (p.t || []).map(function (r) { return r[0] + ' = ' + r[2] + ' บาท (ได้ ' + r[1] + ' ' + (p.u || 'ชิ้น') + ' เฉลี่ย ' + Math.round(r[2] / (r[1] || 1)) + ' บาท/' + (p.u || 'ชิ้น') + ')'; }).join(', '); }).join('\n'); }
 
   function quickSummary(prod, text) {
     var pd = /เมื่อวาน/.test(text) ? 'yesterday' : (/(\d+)\s*วัน/.exec(text) ? /(\d+)\s*วัน/.exec(text)[1] + 'd' : (/สัปดาห์|อาทิตย์/.test(text) ? '7d' : (/เดือน/.test(text) ? '30d' : 'today')));
