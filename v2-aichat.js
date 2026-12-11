@@ -84,6 +84,7 @@
     return hit;
   }
   function promoText(p) { return p.txt || (p.t || []).map(function (r) { return '👉 ' + r[0] + ' ราคา ' + Number(r[2]).toLocaleString('en-US') + '.-' + (r[3] ? ' ' + r[3] : ''); }).join('\n'); }
+  function promoMenu() { var L = promos(); if (!L.length) return 'ยังโหลดราคาโปรไม่ได้ ลองเปิดหน้า "ราคาและโปรโมชั่นสินค้า" แล้วถามใหม่'; return 'เลือกสินค้าที่อยากดูราคาโปร:<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + L.map(function (p) { return '<button style="font:inherit;font-size:12.5px;border:1px solid #DDD6FE;background:#F5F3FF;color:#5B21B6;border-radius:99px;padding:4px 10px;cursor:pointer" onclick="rbAiChat.send(this.dataset.q)" data-q="ราคาโปร ' + esc(p.n) + '">' + esc(p.n) + '</button>'; }).join('') + '</div>'; }
   function promoAnswer(text) {
     var H = findPromo(text); if (!H.length) return null;
     return H.map(function (p) { return '<b>' + esc(p.n) + '</b> (ต่อ' + esc(p.u || 'ชิ้น') + ')<br>' + esc(promoText(p)).replace(/\n/g, '<br>') + '<div class="rbai-dim">' + (p.t || []).map(function (r) { return esc(r[0]) + ' = ฿' + Math.round(r[2] / (r[1] || 1)) + '/' + esc(p.u || 'ชิ้น'); }).join(' · ') + '</div>'; }).join('<hr style="border:0;border-top:1px solid #E2E8F0;margin:8px 0">') + '<div class="rbai-dim">ข้อมูลจากหน้า "ราคาและโปรโมชั่นสินค้า"</div>';
@@ -207,6 +208,7 @@
       if (qp && /ใช้เงิน|ค่าแอด|ยอด(?!เยี่ยม)|roas|%ads|ทัก|ปิดการขาย|สรุปยอด/i.test(text) && !/หน้านี้|บัญชีนี้|แคมเปญนี้|ตัวนี้|วิเคราะห์|ควร|ทำไม|เพราะ/.test(text) && text.length < 80) out = await quickSummary(qp, text);
       else if (/กรอกยอด|กรอกงบ|ลงยอด/.test(text) && text.length < 60) out = fillHere();
       else if (/ราคา|โปร|promo|price/i.test(text) && promoAnswer(text)) out = promoAnswer(text);
+      else if (/^\s*(ราคา\s*)?(โปร(โมชั่น)?|ราคา)\s*$/.test(text)) out = promoMenu();
       else if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
       else if (/^ค่าแอดวันนี้/.test(text)) out = spendToday(guessProd(text));
       else if (/โดนปิด|ปิดใช้งาน|บัญชี.*ปิด/.test(text) && text.length < 40) out = await disabledNow();
