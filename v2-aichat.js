@@ -9,8 +9,14 @@
   function today() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
   function isAdmin() { try { return sessionStorage.getItem('rb_access') === 'all'; } catch (e) { return false; } }
   function cfg(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
-  function aiUrl() { return cfg('rbAiUrl', '').replace(/\/+$/, ''); }
-  function aiModel() { return cfg('rbAiModel', 'qwen3:14b'); }
+  /* 11 ธ.ค.: ลิงก์ AI ใช้ร่วมทั้งทีม — เก็บใน Worker KV ai:cfg (อ่านได้เฉพาะคนล็อกอิน · แอดมินตั้งครั้งเดียว ทุกเครื่องใช้ได้) */
+  var SH = { url: '', model: '' }, CFGW = 'https://richbiotech-fb-proxy.ads02.workers.dev/_ai/cfg';
+  function tokRb() { try { return localStorage.getItem('rb_auth_token') || ''; } catch (e) { return ''; } }
+  function loadShared() { if (!tokRb()) return Promise.resolve(); return fetch(CFGW, { method: 'POST', body: JSON.stringify({ token: tokRb() }) }).then(function (r) { return r.json(); }).then(function (j) { var c = (j && j.cfg) || {}; SH.url = c.url || ''; SH.model = c.model || ''; }).catch(function () {}); }
+  async function saveShared(u, md) { SH.url = u; SH.model = md; try { var r = await fetch(CFGW, { method: 'POST', body: JSON.stringify({ token: tokRb(), set: { url: u, model: md } }) }); return r.ok; } catch (e) { return false; } }
+  loadShared().then(function () { if (window.rbAiChat && rbAiChat._S && rbAiChat._S.open) try { ping(); } catch (e) {} }); setInterval(loadShared, 300000);
+  function aiUrl() { return (SH.url || cfg('rbAiUrl', '')).replace(/\/+$/, ''); }
+  function aiModel() { return SH.model || cfg('rbAiModel', 'qwen3:14b'); }
   function accProd() { var A = {}, mv = window._fbAcctMoveMap || {}; (window.FB_HIERARCHY || []).forEach(function (p) { (p.pages || []).forEach(function (pg) { (pg.accounts || []).forEach(function (ac) { var m = mv[ac.displayName]; (ac.adAccounts || []).forEach(function (a) { A[a] = { prod: (m && m.product) || p.product, page: pg.name, holder: ac.displayName }; }); }); }); }); return A; }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -186,7 +192,7 @@
       var tun = /^https:\/\/[\w.-]+\.(trycloudflare\.com|[a-z]{2,})\/?$/i.test(text) && !/facebook\.com|fb\.watch/i.test(text);
       if (tun) {
         if (!isAdmin()) out = 'ตั้งลิงก์ AI ได้เฉพาะผู้ดูแลระบบ';
-        else { try { localStorage.setItem('rbAiUrl', text.replace(/\/+$/, '')); if (!localStorage.getItem('rbAiModel')) localStorage.setItem('rbAiModel', 'qwen3:14b'); } catch (e) {} await ping(); out = S.online ? '✅ ต่อ AI ของบริษัทแล้ว · ลองพิมพ์ถามได้เลย' : '💾 บันทึกลิงก์แล้ว แต่ยังติดต่อเครื่องไม่ได้ — เช็คว่าหน้าต่าง cloudflared ยังเปิดอยู่ ลิงก์ตรงกับที่ขึ้นล่าสุด และปิด-เปิด Ollama ใหม่หลังตั้ง OLLAMA_ORIGINS แล้ว'; }
+        else { try { localStorage.setItem('rbAiUrl', text.replace(/\/+$/, '')); if (!localStorage.getItem('rbAiModel')) localStorage.setItem('rbAiModel', 'qwen3:14b'); } catch (e) {} await saveShared(text.replace(/\/+$/, ''), aiModel()); await ping(); out = S.online ? '✅ ต่อ AI ของบริษัทแล้ว · ลองพิมพ์ถามได้เลย' : '💾 บันทึกลิงก์แล้ว แต่ยังติดต่อเครื่องไม่ได้ — เช็คว่าหน้าต่าง cloudflared ยังเปิดอยู่ ลิงก์ตรงกับที่ขึ้นล่าสุด และปิด-เปิด Ollama ใหม่หลังตั้ง OLLAMA_ORIGINS แล้ว'; }
         S.busy = false; add(false, out); paintHead(); return;
       }
       if (/แอดมิน|พนักงาน|เซลล์|ซุป/.test(text) && /คนไหน|ใคร|อันดับ|เก่ง|ดีสุด|ดีที่สุด|แย่|ปิด|ยอดขาย|ผลงาน/.test(text) && !/ตอบ|ข้อความ|แชท|ลูกค้าถาม/.test(text)) { S.busy = false; add(false, 'ตอนนี้ผมยังไม่มี<b>ข้อมูลรายแอดมิน</b>ครับ — ข้อมูลหลังบ้านที่ต่อไว้ (CasperCall) เป็นยอดรวมรายสินค้า/รายเพจ ยังไม่แยกคนขาย<br><span class="rbai-dim">ดูผลงานรายคนได้ที่ CasperCall → ผลงานทีม SA → ผลงานรายคน · กำลังขอให้ CasperCall เพิ่มยอดรายแอดมินใน API</span>'); paintHead(); return; }
@@ -226,7 +232,7 @@
     var u = prompt('URL ของ AI บริษัท (Ollama ผ่าน Cloudflare Tunnel) เช่น https://ai.xxxx.com\nเว้นว่าง = ปิด', aiUrl()); if (u === null) return;
     var m = prompt('ชื่อโมเดล', aiModel()); if (m === null) return;
     try { localStorage.setItem('rbAiUrl', u.trim()); localStorage.setItem('rbAiModel', m.trim() || 'qwen3:14b'); } catch (e) {}
-    ping();
+    saveShared(u.trim().replace(/\/+$/, ''), m.trim() || 'qwen3:14b').then(function (ok) { if (!ok) alert('บันทึกให้ทั้งทีมไม่สำเร็จ — ใช้ได้เฉพาะเครื่องนี้'); ping(); });
   }
   var CHIPS = [['💰 ค่าแอดวันนี้', 'ค่าแอดวันนี้'], ['🏷️ ราคาโปร', ''], ['⛔ บัญชีโดนปิด', 'บัญชีโดนปิด'], ['🎬 หาลิงก์คลิป', '']];
   function install() {
