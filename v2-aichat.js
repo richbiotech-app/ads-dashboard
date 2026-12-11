@@ -69,7 +69,7 @@
 
   /* ── AI ของบริษัท (Ollama) ── */
   function sysPrompt() {
-    return 'คุณคือ RB-AI ผู้ช่วยทีมยิงแอด Facebook ของบริษัท Richbiotech ตอบภาษาไทย สั้น กระชับ ตรงประเด็น\n'
+    return 'คุณชื่อ MosquitoYung ผู้ช่วยทีมยิงแอด Facebook ของบริษัท Richbiotech ตอบภาษาไทย สั้น กระชับ ตรงประเด็น\n'
       + 'กติกาทีม: ยิงแอดเข้า Messenger (สนทนา / การซื้อผ่านข้อความ) · งบตลอดชีพแบบสะสม ตัวใหม่ ฿200 · %ADS = ค่าแอด ÷ ยอดขาย (เจ้าขุนเส้น 56%) · ROAS ≥ 2 ห้ามปิด · ฿/ซื้อ ≤ 150 ห้ามปิด · %ADS เกินเส้น เพิ่มงบได้ไม่เกิน ×1.2 · ปิดการขายเป้า 26% ของทัก\n'
       + 'คำเสี่ยงโดนปฏิเสธ: บนเตียง ใหญ่ขึ้น สอดลึก รับประกัน หายขาด ไม่มีผลข้างเคียง\n'
       + 'ถ้าไม่รู้หรือไม่มีข้อมูล ให้บอกว่าไม่รู้ ห้ามเดาตัวเลข · ห้ามบอกว่าได้ปรับงบหรือปิดแคมเปญแล้ว (คุณทำไม่ได้)\n'
@@ -126,7 +126,7 @@
   function toggle(v) {
     S.open = v == null ? !S.open : v; var p = document.getElementById('rbaiPanel'), f = document.getElementById('rbaiFab');
     if (p) p.classList.toggle('open', S.open); if (f) f.classList.toggle('open', S.open);
-    if (S.open) { if (!S.msgs.length) add(false, 'สวัสดีครับ ผม <b>RB-AI</b> ผู้ช่วยยิงแอด 👋<br>กดคำสั่งด่วนด้านล่าง หรือพิมพ์ถามได้เลย<br><span class="rbai-dim">วางเลขโพสต์ = หาลิงก์คลิปให้</span>'); ping(); setTimeout(function () { var i = document.getElementById('rbaiInp'); if (i) i.focus(); }, 50); }
+    if (S.open) { if (!S.msgs.length) add(false, 'สวัสดีครับ ผม <b>MosquitoYung</b> ผู้ช่วยยิงแอด 👋<br>กดคำสั่งด่วนด้านล่าง หรือพิมพ์ถามได้เลย<br><span class="rbai-dim">วางเลขโพสต์ = หาลิงก์คลิปให้</span>'); ping(); setTimeout(function () { var i = document.getElementById('rbaiInp'); if (i) i.focus(); }, 50); }
   }
   function settings() {
     if (!isAdmin()) { alert('ตั้งค่าได้เฉพาะผู้ดูแลระบบ'); return; }
@@ -138,10 +138,10 @@
   var CHIPS = [['💰 ค่าแอดวันนี้', 'ค่าแอดวันนี้'], ['⛔ บัญชีโดนปิด', 'บัญชีโดนปิด'], ['🎬 หาลิงก์คลิป', '']];
   function install() {
     if (!document.body || document.getElementById('rbaiFab')) return;
-    var f = document.createElement('button'); f.id = 'rbaiFab'; f.setAttribute('aria-label', 'ถาม AI'); f.onclick = function () { toggle(); };
+    var f = document.createElement('button'); f.id = 'rbaiFab'; f.setAttribute('aria-label', 'ถาม MosquitoYung'); f.onclick = function () { toggle(); };
     f.innerHTML = '<span class="rbai-ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15.2l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="rbai-x">✕</span><span class="rbai-lbl">ถาม AI</span>';
     var p = document.createElement('div'); p.id = 'rbaiPanel';
-    p.innerHTML = '<div class="rbai-head"><div class="rbai-av">AI</div><div style="flex:1;min-width:0"><b>RB-AI</b><div id="rbaiStat" class="rbai-stat"></div></div><button title="ตั้งค่า AI บริษัท" onclick="rbAiChat.settings()">⚙</button><button title="ปิด" onclick="rbAiChat.toggle(false)">✕</button></div>'
+    p.innerHTML = '<div class="rbai-head"><div class="rbai-av">MY</div><div style="flex:1;min-width:0"><b>MosquitoYung</b><div id="rbaiStat" class="rbai-stat"></div></div><button title="ตั้งค่า AI บริษัท" onclick="rbAiChat.settings()">⚙</button><button title="ปิด" onclick="rbAiChat.toggle(false)">✕</button></div>'
       + '<div id="rbaiBody" class="rbai-body"></div>'
       + '<div class="rbai-chips">' + CHIPS.map(function (c) { return '<button onclick="' + (c[1] ? 'rbAiChat.send(\'' + c[1] + '\')' : 'var i=document.getElementById(\'rbaiInp\');i.placeholder=\'วางเลขโพสต์ เช่น 122157878468986570\';i.focus()') + '">' + c[0] + '</button>'; }).join('') + '</div>'
       + '<form class="rbai-in" onsubmit="rbAiChat.send(document.getElementById(\'rbaiInp\').value);return false"><input id="rbaiInp" autocomplete="off" placeholder="พิมพ์ถาม… เช่น ค่าแอดวันนี้ ขุนแผน"><button type="submit" aria-label="ส่ง">➤</button></form>';
