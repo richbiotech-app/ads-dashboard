@@ -177,6 +177,7 @@
         total: calc(tot)
       };
       if (!p) out.by_product = Object.keys(byP).map(function (k) { var x = calc(byP[k]); x.product = k; return x; }).sort(function (x, y) { return y.sales - x.sales; });
+      if (!p) { var rk = out.by_product.filter(function (x) { return x.pct_ads; }).map(function (x) { return { p: x.product, v: parseFloat(x.pct_ads), s: x.sales }; }).sort(function (x, y) { return y.v - x.v; }); out.ranking_pct_ads_worst_first = rk.map(function (x, i) { return (i + 1) + '. ' + x.p + ' ' + x.v + '%'; }); out.ranking_sales_most_first = out.by_product.map(function (x, i) { return (i + 1) + '. ' + x.product + ' ฿' + x.sales; }); out.how_to_rank = 'ใช้ลำดับใน ranking_* ได้เลย เรียงให้แล้ว ห้ามเรียงใหม่เอง · %ADS ยิ่งสูงยิ่งแย่'; }
       out.daily = rows.slice(p ? -31 : -10);
       return out;
     }
