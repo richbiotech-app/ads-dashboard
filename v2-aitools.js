@@ -44,13 +44,13 @@
   function eachRow(fn, from, to) { var A = accMap(); Object.keys(window.fbDataMap || {}).forEach(function (a) { var rows = fbDataMap[a]; if (!Array.isArray(rows)) return; var info = A[a] || { prod: 'อื่น ๆ', page: '', holder: a }; rows.forEach(function (r) { if (r.date >= from && r.date <= to) fn(a, info, r); }); }); }
 
   /* หน้าที่ผู้ใช้กำลังดู (อ่านจากจอ) */
-  function screen(max) {
+  function screen(max, noDetail) {
     var w = document.querySelector('.content-wrap') || document.body, vis = null;
     Array.prototype.forEach.call(w.querySelectorAll('[id$="View"], .v2-wrap, .v2d, .al-wrap, .ht-wrap'), function (el) { if (!vis && el.offsetParent !== null && el.innerText && el.innerText.trim().length > 40) vis = el; });
     var act = document.querySelector('.sb-item.active'), detail = Array.prototype.filter.call(document.querySelectorAll('.v2d, [class*="drawer"], [class*="panel"]'), function (el) { return el.offsetParent !== null && el.id !== 'rbaiPanel' && !el.closest('#rbaiPanel') && el.innerText.length > 80; })[0];
     var txt = (vis || w).innerText.replace(/\n{2,}/g, '\n').replace(/[ \t]{2,}/g, ' ');
     var out = 'เมนู: ' + (act ? act.innerText.trim().replace(/\s+/g, ' ') : '-') + '\n' + txt.slice(0, max || 3000);
-    if (detail && (!vis || !vis.contains(detail))) out += '\n[หน้าต่างรายละเอียดที่เปิดอยู่]\n' + detail.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500);
+    if (!noDetail && detail && (!vis || !vis.contains(detail))) out += '\n[หน้าต่างรายละเอียดที่เปิดอยู่]\n' + detail.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500);
     return out;
   }
 
