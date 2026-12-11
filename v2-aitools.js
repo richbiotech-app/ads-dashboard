@@ -1,0 +1,106 @@
+/* v2-aitools.js — เครื่องมือให้ MosquitoYung ดึงข้อมูลทุกอย่างบนแดชบอร์ด (11 ธ.ค. 69)
+   ใช้กับ Ollama tool calling · ข้อมูลจาก fbDataMap (FB รายแคมเปญรายวัน) · FB_HIERARCHY (สินค้า/เพจ/บัญชี/คนดูแล)
+   · _fbNotes (ยอดเก่า/ยอดใหม่) · promoV2 (ราคาโปร) · FB API สด (สถานะบัญชี / ลิงก์คลิป) */
+(function () {
+  if (window.rbAiTools) return;
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function today() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function addD(s, k) { var d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + k); return ymd(d); }
+  function r0(n) { return Math.round(n || 0); }
+  function r2(n) { return Math.round((n || 0) * 100) / 100; }
+  function norm(s) { return String(s || '').toLowerCase().replace(/[\s._\-+()]/g, ''); }
+  var ALIAS = { 'โอลิมพลัสแม็กซ์': 'OlymplusMax', 'โอลิมแม็กซ์': 'OlymplusMax', 'โอลิมพลัส': 'Olymplus', 'โอลิม': 'Olymplus', 'ดราก้อนบลัด': 'Dragon Blood', 'ดราก้อน': 'Dragon Blood', 'วูล์ฟ': 'Wolf', 'วูฟ': 'Wolf', 'เดอะลอร์ด': 'THE LORD', 'ลอร์ด': 'THE LORD', 'เฮฟเว่น': 'Heavenplus+', 'เฮเว่น': 'Heavenplus+', 'จูโด': 'JUDO', 'โซพิ้งค์': 'Sopink', 'โซพิงค์': 'Sopink', 'ลีฟแคร์': 'LIV CARE', 'บลิง': 'BLING&SYN', 'ซินไบโอม': 'BLING&SYN', 'ไอชัวร์': 'I SURE PLUS', 'jk': 'เจ้าขุน', 'db': 'Dragon Blood' };
+
+  /* โครงสร้าง: บัญชี → สินค้า / เพจ / คนดูแล / ชื่อเจ้าของบัญชี */
+  var _map = null, _mapAt = 0;
+  function accMap() {
+    if (_map && Date.now() - _mapAt < 60000) return _map;
+    var A = {}, mv = window._fbAcctMoveMap || {};
+    (window.FB_HIERARCHY || []).forEach(function (p) { (p.pages || []).forEach(function (pg) { (pg.accounts || []).forEach(function (ac) { var m = mv[ac.displayName]; (ac.adAccounts || []).forEach(function (a) { A[a] = { prod: (m && m.product) || p.product, page: (m && m.page) || pg.name, mgr: pg.manager || '', phone: pg.phone || '', holder: ac.displayName }; }); }); }); });
+    _map = A; _mapAt = Date.now(); return A;
+  }
+  function products() { var o = {}; Object.values(accMap()).forEach(function (x) { o[x.prod] = 1; }); return Object.keys(o); }
+  function matchProd(q) {
+    if (!q) return ''; var s = String(q).toLowerCase();
+    var ks = Object.keys(ALIAS).sort(function (a, b) { return b.length - a.length; }); for (var i = 0; i < ks.length; i++) if (s.indexOf(ks[i]) >= 0) { s = ALIAS[ks[i]]; break; }
+    var P = products(), n = norm(s);
+    return P.filter(function (p) { return norm(p) === n; })[0] || P.filter(function (p) { return norm(p).indexOf(n) >= 0 || n.indexOf(norm(p)) >= 0; }).sort(function (a, b) { return b.length - a.length; })[0] || '';
+  }
+  function matchAcc(q) {
+    var A = accMap(), n = norm(q); if (!n) return [];
+    var meta = window.FB_ACCOUNTS_META || [];
+    return Object.keys(A).filter(function (a) { var x = A[a], m = meta.filter(function (z) { return z.name === a; })[0]; return norm(a).indexOf(n) >= 0 || norm(x.holder).indexOf(n) >= 0 || (m && m.id.replace('act_', '').indexOf(n) >= 0); });
+  }
+  function period(p) {
+    var T = today(), k = String(p || 'today').toLowerCase();
+    if (/yesterday|เมื่อวาน/.test(k)) return [addD(T, -1), addD(T, -1)];
+    var m = /(\d+)/.exec(k); if (m && +m[1] > 1) return [addD(T, -(+m[1] - 1)), T];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k)) return [k, k];
+    return [T, T];
+  }
+  function blank() { return { spend: 0, revenue: 0, purchases: 0, chats: 0, clicks: 0, impressions: 0 }; }
+  function addRow(x, r) { x.spend += +r.spend || 0; x.revenue += +r.revenue || 0; x.purchases += +r.purchases || 0; x.chats += +r.conversations || 0; x.clicks += +r.clicks || 0; x.impressions += +r.impressions || 0; }
+  function kpi(x) { return { spend: r0(x.spend), revenue: r0(x.revenue), roas: x.spend ? r2(x.revenue / x.spend) : 0, pct_ads: x.revenue ? r0(x.spend / x.revenue * 100) + '%' : '-', chats: r0(x.chats), cost_per_chat: x.chats ? r0(x.spend / x.chats) : '-', purchases: r0(x.purchases), cost_per_purchase: x.purchases ? r0(x.spend / x.purchases) : '-', close_rate: x.chats ? r0(x.purchases / x.chats * 100) + '%' : '-', ctr: x.impressions ? r2(x.clicks / x.impressions * 100) + '%' : '-' }; }
+  function eachRow(fn, from, to) { var A = accMap(); Object.keys(window.fbDataMap || {}).forEach(function (a) { var rows = fbDataMap[a]; if (!Array.isArray(rows)) return; var info = A[a] || { prod: 'อื่น ๆ', page: '', holder: a }; rows.forEach(function (r) { if (r.date >= from && r.date <= to) fn(a, info, r); }); }); }
+
+  /* ── เครื่องมือ ── */
+  var T = {
+    list_products: function () { return { products: products(), note: 'ชื่อสินค้าที่ใช้ในแดชบอร์ด' }; },
+    summary: function (a) {
+      var pr = period(a.period), prod = matchProd(a.product), lv = a.level || (prod ? 'page' : 'product'), g = {}, tot = blank();
+      eachRow(function (acc, info, r) { if (prod && info.prod !== prod) return; var k = lv === 'account' ? acc : lv === 'page' ? info.page : info.prod; addRow(g[k] || (g[k] = blank()), r); addRow(tot, r); }, pr[0], pr[1]);
+      var rows = Object.keys(g).sort(function (x, y) { return g[y].spend - g[x].spend; }).slice(0, +a.limit || 25).map(function (k) { var o = kpi(g[k]); o.name = k; return o; });
+      return { period: pr[0] + ' ถึง ' + pr[1], product: prod || 'ทุกสินค้า', level: lv, total: kpi(tot), rows: rows, note: 'ยอดขาย = ยอดที่ Facebook นับ (อาจต่างจากหลังบ้าน CasperCall)' };
+    },
+    daily_trend: function (a) {
+      var n = Math.min(+a.days || 7, 30), prod = matchProd(a.product), T0 = today(), g = {};
+      eachRow(function (acc, info, r) { if (prod && info.prod !== prod) return; addRow(g[r.date] || (g[r.date] = blank()), r); }, addD(T0, -(n - 1)), T0);
+      return { product: prod || 'ทุกสินค้า', days: Object.keys(g).sort().map(function (d) { var o = kpi(g[d]); o.date = d; return o; }) };
+    },
+    campaigns: function (a) {
+      var pr = period(a.period), prod = matchProd(a.product), accs = a.account ? matchAcc(a.account) : null, q = norm(a.name_contains), g = {}, notes = (window._fbNotes || {})[today()] || {};
+      eachRow(function (acc, info, r) { if (prod && info.prod !== prod) return; if (accs && accs.indexOf(acc) < 0) return; if (q && norm(r.campaign).indexOf(q) < 0) return; var k = acc + '|' + r.campaign; var x = g[k] || (g[k] = Object.assign(blank(), { acc: acc, camp: r.campaign, prod: info.prod, page: info.page })); addRow(x, r); }, pr[0], pr[1]);
+      var L = Object.values(g), s = a.sort || 'spend';
+      L.sort(function (x, y) { if (s === 'roas') return (y.spend > 300 ? y.revenue / y.spend : 0) - (x.spend > 300 ? x.revenue / x.spend : 0); if (s === 'worst') return (x.spend > 300 ? x.revenue / x.spend : 9) - (y.spend > 300 ? y.revenue / y.spend : 9); if (s === 'chats') return y.chats - x.chats; return y.spend - x.spend; });
+      return { period: pr[0] + ' ถึง ' + pr[1], count: L.length, rows: L.slice(0, Math.min(+a.limit || 10, 25)).map(function (x) { var o = kpi(x); o.campaign = x.camp.slice(0, 90); o.account = x.acc; o.product = x.prod; o.page = x.page; var nt = notes[x.camp]; if (nt) o.plan_today = (nt.old || '-') + ' → ' + (nt.new || '-'); return o; }) };
+    },
+    account_info: function (a) {
+      var L = matchAcc(a.query), A = accMap(), T0 = today();
+      return { found: L.length, accounts: L.slice(0, 10).map(function (n) { var x = A[n] || {}, s = blank(), y = blank(); (fbDataMap[n] || []).forEach(function (r) { if (r.date === T0) addRow(s, r); if (r.date === addD(T0, -1)) addRow(y, r); }); var m = (window.FB_ACCOUNTS_META || []).filter(function (z) { return z.name === n; })[0]; return { account: n, ad_account_id: m && m.id, holder: x.holder, product: x.prod, page: x.page, manager: x.mgr, phone: x.phone, today: kpi(s), yesterday: kpi(y) }; }) };
+    },
+    pages: function (a) {
+      var prod = matchProd(a.product), out = {}; (window.FB_HIERARCHY || []).forEach(function (p) { if (prod && p.product !== prod) return; (p.pages || []).forEach(function (pg) { (out[p.product] = out[p.product] || []).push({ page: pg.name, manager: pg.manager, phone: pg.phone, accounts: (pg.accounts || []).map(function (ac) { return ac.displayName + ' [' + (ac.adAccounts || []).join(',') + ']'; }) }); }); });
+      return out;
+    },
+    budget_plan: function (a) {
+      var D = a.date || today(), N = (window._fbNotes || {})[D] || {}, prod = matchProd(a.product), A = accMap(), byCamp = {};
+      Object.keys(window.fbDataMap || {}).forEach(function (acc) { (fbDataMap[acc] || []).forEach(function (r) { if (!byCamp[r.campaign]) byCamp[r.campaign] = acc; }); });
+      var rows = Object.keys(N).map(function (c) { var acc = byCamp[c], info = A[acc] || {}; return { campaign: c.slice(0, 90), account: acc || '-', product: info.prod || '-', old: N[c].old || '-', new: N[c].new || '-' }; }).filter(function (r) { return !prod || r.product === prod; });
+      var tot = { old: 0, new: 0, close: 0 }; rows.forEach(function (r) { tot.old += +String(r.old).replace(/,/g, '') || 0; if (/ปิด/.test(r.new)) tot.close++; else tot.new += +String(r.new).replace(/,/g, '') || 0; });
+      return { date: D, product: prod || 'ทุกสินค้า', count: rows.length, total_old: tot.old, total_new: tot.new, closed: tot.close, rows: rows.slice(0, +a.limit || 15) };
+    },
+    promo: function (a) { var d = (window.promoV2 && promoV2.data) || [], q = norm(matchProd(a.product) || a.product); var L = d.filter(function (p) { return !q || norm(p.n).indexOf(q) >= 0 || (p.p || []).some(function (x) { return norm(x) === q; }); }); return { promos: L.map(function (p) { return { product: p.n, unit: p.u, sets: (p.t || []).map(function (r) { return { set: r[0], qty: r[1], price: r[2], per_unit: r0(r[2] / (r[1] || 1)), note: r[3] || '' }; }) }; }) }; },
+    disabled_accounts: async function () {
+      var L = window.FB_ACCOUNTS_META || [], A = accMap(), bad = [];
+      for (var i = 0; i < L.length; i += 20) await Promise.all(L.slice(i, i + 20).map(async function (m) { try { var j = await fetch(FB_API + m.id + '?fields=account_status&access_token=' + (FB_TOKENS || {})[m.name]).then(function (r) { return r.json(); }); if (j.account_status && j.account_status !== 1) bad.push({ account: m.name, status: { 2: 'ถูกปิดใช้งาน', 3: 'ค้างชำระ', 7: 'รอตรวจ', 9: 'ช่วงผ่อนผัน', 100: 'รอปิด', 101: 'ปิดแล้ว' }[j.account_status] || j.account_status, product: (A[m.name] || {}).prod }); } catch (e) {} }));
+      return { checked: L.length, not_active: bad.length, accounts: bad.slice(0, 40) };
+    }
+  };
+  var DEFS = [
+    ['list_products', 'รายชื่อสินค้าทั้งหมดในแดชบอร์ด', {}],
+    ['summary', 'สรุปค่าแอด ยอดขาย ROAS %ADS คนทัก ซื้อ แยกตามสินค้า/เพจ/บัญชี', { product: 'ชื่อสินค้า (ไทยหรืออังกฤษ) เว้นว่าง = ทุกสินค้า', level: 'product | page | account', period: 'today | yesterday | 3d | 7d | 14d | 30d | YYYY-MM-DD', limit: 'จำนวนแถว' }],
+    ['daily_trend', 'แนวโน้มรายวัน ค่าแอด ยอดขาย ROAS ย้อนหลัง', { product: 'ชื่อสินค้า เว้นว่าง = ทุกสินค้า', days: 'จำนวนวัน (สูงสุด 30)' }],
+    ['campaigns', 'รายการแคมเปญพร้อมผลลัพธ์ เรียงตามค่าแอด/ROAS ดีสุด/แย่สุด/คนทัก + แผนงบวันนี้', { product: 'ชื่อสินค้า', account: 'ชื่อบัญชีโฆษณา', name_contains: 'คำในชื่อแคมเปญ เช่น ชื่อคลิป', period: 'today | yesterday | 3d | 7d | 14d | 30d', sort: 'spend | roas | worst | chats', limit: 'จำนวน (สูงสุด 25)' }],
+    ['account_info', 'ข้อมูลบัญชีโฆษณา: สินค้า เพจ คนดูแล เบอร์ ค่าแอดวันนี้/เมื่อวาน', { query: 'ชื่อบัญชี ชื่อเจ้าของ หรือเลขบัญชี' }],
+    ['pages', 'รายชื่อเพจของแต่ละสินค้า คนดูแล เบอร์โทร และบัญชีที่ผูก', { product: 'ชื่อสินค้า เว้นว่าง = ทั้งหมด' }],
+    ['budget_plan', 'แผนงบที่กรอกไว้ (ยอดเก่า → ยอดใหม่) ของวันใดวันหนึ่ง', { date: 'YYYY-MM-DD เว้นว่าง = วันนี้', product: 'ชื่อสินค้า', limit: 'จำนวนแถว' }],
+    ['promo', 'ราคาและโปรโมชั่นขายจริงของสินค้า', { product: 'ชื่อสินค้า เว้นว่าง = ทั้งหมด' }],
+    ['disabled_accounts', 'เช็คสดว่าบัญชีโฆษณาไหนถูกปิด/ใช้งานไม่ได้ (ช้า ~20 วิ)', {}]
+  ].map(function (d) { var props = {}; Object.keys(d[2]).forEach(function (k) { props[k] = { type: 'string', description: d[2][k] }; }); return { type: 'function', function: { name: d[0], description: d[1], parameters: { type: 'object', properties: props, required: [] } } }; });
+  async function run(name, args) {
+    var f = T[name]; if (!f) return { error: 'ไม่มีเครื่องมือ ' + name };
+    if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { args = {}; } }
+    try { var out = await f(args || {}); var s = JSON.stringify(out); return s.length > 6000 ? s.slice(0, 6000) + '…(ตัดเหลือ 6000 ตัวอักษร)' : s; } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
+  }
+  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd };
+})();
