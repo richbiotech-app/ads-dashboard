@@ -116,7 +116,7 @@
       if (r.s > 0 && (!c.first || r.d < c.first)) c.first = r.d;
     });
     var fetchFrom = addD(rg[0], -14), chat = [], roas = [], cut = cutOf(m), ex = { old: 0, none: 0, dup: 0 };
-    function okName(c) { if (c.nd === undefined) c.nd = nameDate(c.name); if (c.nd && c.nd >= cut) return true; if (c.nd) ex.old++; else ex.none++; return false; }
+    function okName(c) { if (/สินค้าเทส|สินค้าทดสอบ/.test(c.name)) { ex.test = (ex.test || 0) + 1; return false; } if (c.nd === undefined) c.nd = nameDate(c.name); if (c.nd && c.nd >= cut) return true; if (c.nd) ex.old++; else ex.none++; return false; }
     Object.keys(cm).forEach(function (k) {
       var c = cm[k], ai = info[c.acc] || { pi: -1, prod: '', page: '', disp: c.acc, mgr: 'ไม่ระบุ' };
       c.pi = ai.pi; c.prod = ai.prod; c.page = ai.page; c.disp = ai.disp; c.mgr = ai.mgr;
