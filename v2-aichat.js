@@ -1,0 +1,171 @@
+/* v2-aichat.js — ปุ่มลอย "ถาม AI" มุมขวาล่าง (11 ธ.ค. 69)
+   - คำสั่งด่วน (ใช้ได้เลย ไม่ต้องมี AI): ค่าแอดวันนี้รายสินค้า · บัญชีโดนปิด (เช็คสด) · ลิงก์คลิปจากเลขโพสต์
+   - ถามอิสระ → ส่งไป AI ของบริษัท (Ollama ผ่าน Cloudflare Tunnel) ตั้ง URL ได้ที่ ⚙ (แอดมิน) · ยังไม่ตั้ง = ออฟไลน์ */
+(function () {
+  if (window.rbAiChat) return;
+  var S = { open: false, msgs: [], busy: false, online: null };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+  function today() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function isAdmin() { try { return sessionStorage.getItem('rb_access') === 'all'; } catch (e) { return false; } }
+  function cfg(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
+  function aiUrl() { return cfg('rbAiUrl', '').replace(/\/+$/, ''); }
+  function aiModel() { return cfg('rbAiModel', 'qwen3:14b'); }
+  function accProd() { var A = {}, mv = window._fbAcctMoveMap || {}; (window.FB_HIERARCHY || []).forEach(function (p) { (p.pages || []).forEach(function (pg) { (pg.accounts || []).forEach(function (ac) { var m = mv[ac.displayName]; (ac.adAccounts || []).forEach(function (a) { A[a] = { prod: (m && m.product) || p.product, page: pg.name, holder: ac.displayName }; }); }); }); }); return A; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* ── คำสั่งด่วน ── */
+  function spendToday(filter) {
+    var A = accProd(), T = today(), g = {}, tot = { s: 0, rev: 0, buy: 0, ch: 0 };
+    Object.keys(window.fbDataMap || {}).forEach(function (a) {
+      var rows = fbDataMap[a]; if (!Array.isArray(rows)) return; var p = (A[a] || {}).prod || 'อื่น ๆ';
+      rows.forEach(function (r) { if (r.date !== T) return; var x = g[p] || (g[p] = { s: 0, rev: 0, buy: 0, ch: 0 }); x.s += +r.spend || 0; x.rev += +r.revenue || 0; x.buy += +r.purchases || 0; x.ch += +r.conversations || 0; });
+    });
+    var ks = Object.keys(g).filter(function (p) { return !filter || p.toLowerCase().indexOf(filter.toLowerCase()) >= 0; }).sort(function (a, b) { return g[b].s - g[a].s; });
+    if (!ks.length) return 'ยังไม่มีข้อมูลค่าแอดวันนี้' + (filter ? ' ของ "' + esc(filter) + '"' : '') + ' (ลองกดรีเฟรชข้อมูล)';
+    ks.forEach(function (p) { ['s', 'rev', 'buy', 'ch'].forEach(function (k) { tot[k] += g[p][k]; }); });
+    var t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    return '<b>ค่าแอดวันนี้</b> (ถึง ' + t + ' น.)<table class="rbai-tb"><tr><th>สินค้า</th><th>ค่าแอด</th><th>ROAS</th><th>฿/ทัก</th></tr>'
+      + ks.map(function (p) { var x = g[p]; return '<tr><td>' + esc(p) + '</td><td>฿' + fmt(x.s) + '</td><td>' + (x.s ? (x.rev / x.s).toFixed(2) : '–') + '</td><td>' + (x.ch ? fmt(x.s / x.ch) : '–') + '</td></tr>'; }).join('')
+      + (ks.length > 1 ? '<tr class="t"><td>รวม</td><td>฿' + fmt(tot.s) + '</td><td>' + (tot.s ? (tot.rev / tot.s).toFixed(2) : '–') + '</td><td>' + (tot.ch ? fmt(tot.s / tot.ch) : '–') + '</td></tr>' : '') + '</table><div class="rbai-dim">ยอดขาย = ยอดที่ Facebook นับ · ข้อมูลจากที่แดชบอร์ดโหลดล่าสุด</div>';
+  }
+  async function disabledNow() {
+    var A = accProd(), L = window.FB_ACCOUNTS_META || [], bad = [], n = 0;
+    for (var i = 0; i < L.length; i += 15) {
+      await Promise.all(L.slice(i, i + 15).map(async function (m) {
+        try { var j = await fetch(FB_API + m.id + '?fields=account_status,disable_reason&access_token=' + (FB_TOKENS || {})[m.name]).then(function (r) { return r.json(); }); n++; if (j.account_status && j.account_status !== 1) bad.push({ a: m.name, st: j.account_status, info: A[m.name] || {} }); } catch (e) {}
+      }));
+      progress('เช็คแล้ว ' + Math.min(i + 15, L.length) + '/' + L.length + ' บัญชี…');
+    }
+    var STX = { 2: 'ถูกปิดใช้งาน', 3: 'ค้างชำระ', 7: 'รอตรวจความเสี่ยง', 9: 'ช่วงผ่อนผัน', 100: 'รอปิด', 101: 'ปิดแล้ว' };
+    var spentT = {}, T = today(); bad.forEach(function (b) { var s = 0; (fbDataMap[b.a] || []).forEach(function (r) { if (r.date === T) s += +r.spend || 0; }); spentT[b.a] = s; });
+    bad.sort(function (x, y) { return (spentT[y.a] || 0) - (spentT[x.a] || 0); });
+    if (!bad.length) return 'เช็ค ' + n + ' บัญชี — <b>ใช้งานได้ทั้งหมด</b> ✓';
+    return '<b>บัญชีที่ใช้งานไม่ได้ ' + bad.length + ' บัญชี</b> (จาก ' + n + ')<table class="rbai-tb"><tr><th>บัญชี</th><th>สินค้า</th><th>สถานะ</th></tr>'
+      + bad.slice(0, 40).map(function (b) { return '<tr><td>' + esc(b.a) + '</td><td>' + esc(b.info.prod || '–') + '</td><td>' + esc(STX[b.st] || b.st) + (spentT[b.a] ? '<div class="rbai-dim">วันนี้ใช้ ฿' + fmt(spentT[b.a]) + '</div>' : '') + '</td></tr>'; }).join('') + '</table>'
+      + (bad.length > 40 ? '<div class="rbai-dim">แสดง 40 บัญชีแรก</div>' : '');
+  }
+  async function clipLink(pid) {
+    var L = window.FB_ACCOUNTS_META || [], f = [];
+    for (var i = 0; i < L.length; i += 15) {
+      await Promise.all(L.slice(i, i + 15).map(async function (m) {
+        try {
+          var q = encodeURIComponent(JSON.stringify([{ field: 'ad.name', operator: 'CONTAIN', value: pid }]));
+          var j = await fetch(FB_API + m.id + '/ads?fields=name,effective_status,creative{video_id,effective_object_story_id}&filtering=' + q + '&limit=30&access_token=' + (FB_TOKENS || {})[m.name]).then(function (r) { return r.json(); });
+          (j.data || []).forEach(function (d) { var c = d.creative || {}; f.push({ a: m.name, st: d.effective_status, v: c.video_id, s: c.effective_object_story_id }); });
+        } catch (e) {}
+      }));
+      progress('ค้นแล้ว ' + Math.min(i + 15, L.length) + '/' + L.length + ' บัญชี…');
+    }
+    if (!f.length) return 'ไม่เจอแอดที่มีเลขโพสต์ <b>' + esc(pid) + '</b> ในบัญชีบนแดชบอร์ด';
+    var x = f.filter(function (y) { return y.s; })[0] || f[0], page = x.s ? x.s.split('_')[0] : '', st = {};
+    f.forEach(function (y) { st[y.st] = (st[y.st] || 0) + 1; });
+    var A = accProd(), accs = {}; f.forEach(function (y) { accs[y.a] = 1; });
+    return '<b>เจอแล้ว</b> · ใช้ทำแอด ' + f.length + ' ตัว ใน ' + Object.keys(accs).length + ' บัญชี' + ((A[x.a] || {}).page ? ' · เพจ ' + esc(A[x.a].page) : '')
+      + (x.v && page ? '<div>คลิป: <a href="https://www.facebook.com/' + page + '/videos/' + x.v + '" target="_blank" rel="noopener">facebook.com/' + page + '/videos/' + x.v + '</a></div>' : '')
+      + (x.s ? '<div>โพสต์: <a href="https://www.facebook.com/' + x.s + '" target="_blank" rel="noopener">facebook.com/' + esc(x.s) + '</a></div>' : '')
+      + '<div class="rbai-dim">สถานะแอด: ' + Object.keys(st).map(function (k) { return esc(k) + ' ' + st[k]; }).join(' · ') + '</div>';
+  }
+
+  /* ── AI ของบริษัท (Ollama) ── */
+  function sysPrompt() {
+    return 'คุณคือ RB-AI ผู้ช่วยทีมยิงแอด Facebook ของบริษัท Richbiotech ตอบภาษาไทย สั้น กระชับ ตรงประเด็น\n'
+      + 'กติกาทีม: ยิงแอดเข้า Messenger (สนทนา / การซื้อผ่านข้อความ) · งบตลอดชีพแบบสะสม ตัวใหม่ ฿200 · %ADS = ค่าแอด ÷ ยอดขาย (เจ้าขุนเส้น 56%) · ROAS ≥ 2 ห้ามปิด · ฿/ซื้อ ≤ 150 ห้ามปิด · %ADS เกินเส้น เพิ่มงบได้ไม่เกิน ×1.2 · ปิดการขายเป้า 26% ของทัก\n'
+      + 'คำเสี่ยงโดนปฏิเสธ: บนเตียง ใหญ่ขึ้น สอดลึก รับประกัน หายขาด ไม่มีผลข้างเคียง\n'
+      + 'ถ้าไม่รู้หรือไม่มีข้อมูล ให้บอกว่าไม่รู้ ห้ามเดาตัวเลข · ห้ามบอกว่าได้ปรับงบหรือปิดแคมเปญแล้ว (คุณทำไม่ได้)\n'
+      + 'ข้อมูลวันนี้: ' + spendToday('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
+  }
+  async function askAI(text) {
+    var u = aiUrl(); if (!u) return null;
+    var hist = S.msgs.filter(function (m) { return m.llm; }).slice(-8).map(function (m) { return { role: m.me ? 'user' : 'assistant', content: m.raw }; });
+    var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 120000);
+    try {
+      var r = await fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: aiModel(), stream: false, messages: [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text }]) }) });
+      clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status);
+      var j = await r.json(), out = ((j.message || {}).content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      S.online = true; return out || '(AI ไม่ได้ตอบ)';
+    } catch (e) { clearTimeout(to); S.online = false; throw e; }
+  }
+  async function ping() { var u = aiUrl(); if (!u) { S.online = false; paintHead(); return; } try { var r = await fetch(u + '/api/tags', { cache: 'no-store' }); S.online = r.ok; } catch (e) { S.online = false; } paintHead(); }
+
+  /* ── หน้าจอ ── */
+  function add(me, html, raw, llm) { S.msgs.push({ me: me, html: html, raw: raw || '', llm: !!llm }); paintMsgs(); }
+  function progress(t) { var el = document.getElementById('rbaiProg'); if (el) el.textContent = t; }
+  function paintMsgs() {
+    var b = document.getElementById('rbaiBody'); if (!b) return;
+    b.innerHTML = S.msgs.map(function (m) { return '<div class="rbai-m ' + (m.me ? 'me' : 'ai') + '"><div class="rbai-bub">' + m.html + '</div></div>'; }).join('')
+      + (S.busy ? '<div class="rbai-m ai"><div class="rbai-bub"><span class="rbai-dots"><i></i><i></i><i></i></span> <span id="rbaiProg" class="rbai-dim"></span></div></div>' : '');
+    b.scrollTop = b.scrollHeight;
+  }
+  function paintHead() {
+    var el = document.getElementById('rbaiStat'); if (!el) return;
+    el.innerHTML = S.online ? '<i class="on"></i>AI บริษัท ออนไลน์' : '<i></i>AI บริษัท ออฟไลน์ · ใช้คำสั่งด่วนได้';
+  }
+  async function send(text) {
+    text = String(text || '').trim(); if (!text || S.busy) return;
+    var inp = document.getElementById('rbaiInp'); if (inp) inp.value = '';
+    add(true, esc(text), text, true); S.busy = true; paintMsgs();
+    var out, llm = false;
+    try {
+      var pid = (text.match(/\d{15,20}/) || [])[0];
+      if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
+      else if (/^ค่าแอดวันนี้/.test(text)) out = spendToday(guessProd(text));
+      else if (/โดนปิด|ปิดใช้งาน|บัญชี.*ปิด/.test(text) && text.length < 40) out = await disabledNow();
+      else if (pid && /ลิงก์|คลิป|โพสต์|link/i.test(text)) out = await clipLink(pid);
+      else if (pid && text.replace(/\D/g, '').length === text.replace(/\s/g, '').length) out = await clipLink(pid);
+      else {
+        var a = null; try { a = await askAI(text); } catch (e) { a = undefined; }
+        if (a === null) out = 'ยังไม่ได้เชื่อม <b>AI ของบริษัท</b> (รอติดตั้งบนเครื่อง RTX) — ตอนนี้ใช้คำสั่งด่วนด้านล่างได้ก่อน';
+        else if (a === undefined) out = 'ติดต่อ AI ของบริษัทไม่ได้ — เครื่องอาจปิดอยู่ · ใช้คำสั่งด่วนได้ตามปกติ';
+        else { out = esc(a).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); llm = true; S.lastRaw = a; }
+      }
+    } catch (e) { out = 'เกิดข้อผิดพลาด: ' + esc(e.message || e); }
+    S.busy = false; add(false, out, llm ? S.lastRaw : '', llm); paintHead();
+  }
+  function guessProd(t) { var ps = {}; (window.FB_HIERARCHY || []).forEach(function (p) { ps[p.product] = 1; }); return Object.keys(ps).filter(function (p) { return t.toLowerCase().indexOf(p.toLowerCase()) >= 0; })[0] || ''; }
+  function toggle(v) {
+    S.open = v == null ? !S.open : v; var p = document.getElementById('rbaiPanel'), f = document.getElementById('rbaiFab');
+    if (p) p.classList.toggle('open', S.open); if (f) f.classList.toggle('open', S.open);
+    if (S.open) { if (!S.msgs.length) add(false, 'สวัสดีครับ ผม <b>RB-AI</b> ผู้ช่วยยิงแอด 👋<br>กดคำสั่งด่วนด้านล่าง หรือพิมพ์ถามได้เลย<br><span class="rbai-dim">วางเลขโพสต์ = หาลิงก์คลิปให้</span>'); ping(); setTimeout(function () { var i = document.getElementById('rbaiInp'); if (i) i.focus(); }, 50); }
+  }
+  function settings() {
+    if (!isAdmin()) { alert('ตั้งค่าได้เฉพาะผู้ดูแลระบบ'); return; }
+    var u = prompt('URL ของ AI บริษัท (Ollama ผ่าน Cloudflare Tunnel) เช่น https://ai.xxxx.com\nเว้นว่าง = ปิด', aiUrl()); if (u === null) return;
+    var m = prompt('ชื่อโมเดล', aiModel()); if (m === null) return;
+    try { localStorage.setItem('rbAiUrl', u.trim()); localStorage.setItem('rbAiModel', m.trim() || 'qwen3:14b'); } catch (e) {}
+    ping();
+  }
+  var CHIPS = [['💰 ค่าแอดวันนี้', 'ค่าแอดวันนี้'], ['⛔ บัญชีโดนปิด', 'บัญชีโดนปิด'], ['🎬 หาลิงก์คลิป', '']];
+  function install() {
+    if (!document.body || document.getElementById('rbaiFab')) return;
+    var f = document.createElement('button'); f.id = 'rbaiFab'; f.setAttribute('aria-label', 'ถาม AI'); f.onclick = function () { toggle(); };
+    f.innerHTML = '<span class="rbai-ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15.2l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="rbai-x">✕</span><span class="rbai-lbl">ถาม AI</span>';
+    var p = document.createElement('div'); p.id = 'rbaiPanel';
+    p.innerHTML = '<div class="rbai-head"><div class="rbai-av">AI</div><div style="flex:1;min-width:0"><b>RB-AI</b><div id="rbaiStat" class="rbai-stat"></div></div><button title="ตั้งค่า AI บริษัท" onclick="rbAiChat.settings()">⚙</button><button title="ปิด" onclick="rbAiChat.toggle(false)">✕</button></div>'
+      + '<div id="rbaiBody" class="rbai-body"></div>'
+      + '<div class="rbai-chips">' + CHIPS.map(function (c) { return '<button onclick="' + (c[1] ? 'rbAiChat.send(\'' + c[1] + '\')' : 'var i=document.getElementById(\'rbaiInp\');i.placeholder=\'วางเลขโพสต์ เช่น 122157878468986570\';i.focus()') + '">' + c[0] + '</button>'; }).join('') + '</div>'
+      + '<form class="rbai-in" onsubmit="rbAiChat.send(document.getElementById(\'rbaiInp\').value);return false"><input id="rbaiInp" autocomplete="off" placeholder="พิมพ์ถาม… เช่น ค่าแอดวันนี้ ขุนแผน"><button type="submit" aria-label="ส่ง">➤</button></form>';
+    document.body.appendChild(p); document.body.appendChild(f); paintHead();
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.open) toggle(false); });
+  }
+  window.rbAiChat = { toggle: toggle, send: send, settings: settings, _S: S };
+  var css = document.createElement('style');
+  css.textContent = [
+    '#rbaiFab{position:fixed;right:22px;bottom:22px;z-index:99990;width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;color:#fff;background:linear-gradient(135deg,#6D28D9,#2563EB);box-shadow:0 8px 24px rgba(79,70,229,.45);display:flex;align-items:center;justify-content:center;transition:transform .15s}',
+    '#rbaiFab:hover{transform:scale(1.06)}#rbaiFab .rbai-x{display:none;font-size:20px}#rbaiFab.open .rbai-x{display:block}#rbaiFab.open .rbai-ico,#rbaiFab.open .rbai-lbl{display:none}',
+    '#rbaiFab .rbai-lbl{position:absolute;right:68px;white-space:nowrap;background:#fff;color:#1E1B4B;font:600 13px "IBM Plex Sans Thai","Sarabun",system-ui,sans-serif;padding:7px 12px;border-radius:99px;box-shadow:0 4px 14px rgba(15,23,42,.15);opacity:0;pointer-events:none;transition:opacity .15s}#rbaiFab:hover .rbai-lbl{opacity:1}',
+    '#rbaiFab::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(124,58,237,.45);animation:rbaiPulse 2.4s infinite}#rbaiFab.open::after{display:none}@keyframes rbaiPulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.35);opacity:0}}',
+    '#rbaiPanel{position:fixed;right:22px;bottom:92px;z-index:99991;width:380px;max-width:calc(100vw - 32px);height:560px;max-height:calc(100vh - 120px);background:#fff;border-radius:18px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:none;flex-direction:column;overflow:hidden;font-family:"IBM Plex Sans Thai","Sarabun",system-ui,sans-serif;color:#0F172A}#rbaiPanel.open{display:flex}',
+    '.rbai-head{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;background:linear-gradient(135deg,#6D28D9,#2563EB);color:#fff}.rbai-head b{font-size:15px}.rbai-head button{background:rgba(255,255,255,.15);border:0;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:14px}',
+    '.rbai-av{width:34px;height:34px;border-radius:50%;background:#fff;color:#6D28D9;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}.rbai-stat{font-size:11.5px;opacity:.9;display:flex;align-items:center;gap:5px}.rbai-stat i{width:7px;height:7px;border-radius:50%;background:#FCA5A5;display:inline-block}.rbai-stat i.on{background:#4ADE80}',
+    '.rbai-body{flex:1;overflow-y:auto;padding:14px;background:#F8FAFC;display:flex;flex-direction:column;gap:10px}.rbai-m{display:flex}.rbai-m.me{justify-content:flex-end}.rbai-bub{max-width:88%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.6;background:#fff;border:1px solid #E2E8F0;word-break:break-word}.rbai-m.me .rbai-bub{background:#4F46E5;color:#fff;border-color:#4F46E5;border-bottom-right-radius:4px}.rbai-m.ai .rbai-bub{border-bottom-left-radius:4px}',
+    '.rbai-bub a{color:#2563EB}.rbai-dim{font-size:11.5px;color:#64748B}.rbai-tb{width:100%;border-collapse:collapse;margin:6px 0;font-size:12.5px}.rbai-tb th,.rbai-tb td{text-align:left;padding:4px 6px;border-bottom:1px solid #F1F5F9}.rbai-tb th{color:#64748B;font-weight:600;font-size:11.5px}.rbai-tb tr.t td{font-weight:700;border-top:1px solid #CBD5E1}',
+    '.rbai-chips{display:flex;gap:6px;padding:8px 10px 0;flex-wrap:wrap;background:#fff}.rbai-chips button{font-family:inherit;font-size:12.5px;border:1px solid #DDD6FE;background:#F5F3FF;color:#5B21B6;border-radius:99px;padding:5px 10px;cursor:pointer}',
+    '.rbai-in{display:flex;gap:8px;padding:10px;background:#fff}.rbai-in input{flex:1;font-family:inherit;font-size:14px;border:1px solid #CBD5E1;border-radius:99px;padding:9px 14px;outline:none;min-width:0}.rbai-in input:focus{border-color:#6D28D9}.rbai-in button{width:40px;height:40px;border-radius:50%;border:0;background:#4F46E5;color:#fff;cursor:pointer;font-size:15px}',
+    '.rbai-dots i{display:inline-block;width:6px;height:6px;margin:0 1px;border-radius:50%;background:#94A3B8;animation:rbaiDot 1s infinite}.rbai-dots i:nth-child(2){animation-delay:.15s}.rbai-dots i:nth-child(3){animation-delay:.3s}@keyframes rbaiDot{0%,80%,100%{opacity:.3}40%{opacity:1}}',
+    '@media (max-width:520px){#rbaiPanel{right:16px;left:16px;width:auto;bottom:88px}#rbaiFab{right:16px;bottom:16px}}'
+  ].join('\n');
+  document.head.appendChild(css);
+  function boot() { if (window.FB_ACCOUNTS_META && document.querySelector('.content-wrap')) install(); if (!document.getElementById('rbaiFab')) setTimeout(boot, 1000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
