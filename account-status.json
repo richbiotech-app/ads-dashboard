@@ -178,5 +178,17 @@
         "ArthitHatyai"
       ]
     }
+  },
+  "ขุนแผน||ขุนแผน ฟิตจริงทุกค่ำคืน||Audin Orecleave": {
+    "reason": "disabled",
+    "ts": 1796989003120,
+    "meta": {
+      "product": "ขุนแผน",
+      "page": "ขุนแผน ฟิตจริงทุกค่ำคืน",
+      "name": "Audin Orecleave",
+      "adAccounts": [
+        "AudinOrecleave"
+      ]
+    }
   }
 }
