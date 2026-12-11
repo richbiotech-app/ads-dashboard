@@ -57,6 +57,19 @@
   /* ── เครื่องมือ ── */
   var T = {
     current_page: function () { return { screen: screen(7000) }; },
+    history: function (a) {
+      var n = Math.min(+a.days || 7, 28), T0 = today(), prod = matchProd(a.product), accs = a.account ? matchAcc(a.account) : null, q = norm(a.name_contains), N = window._fbNotes || {}, g = {};
+      eachRow(function (acc, info, r) { if (prod && info.prod !== prod) return; if (accs && accs.indexOf(acc) < 0) return; if (q && norm(r.campaign).indexOf(q) < 0) return; var c = g[r.campaign] || (g[r.campaign] = { account: acc, days: {} }); var d = c.days[r.date] || (c.days[r.date] = blank()); addRow(d, r); }, addD(T0, -(n - 1)), T0);
+      var rows = Object.keys(g).map(function (c) { var x = g[c], tot = blank(); var days = Object.keys(x.days).sort().map(function (d) { var k = x.days[d]; ['spend', 'revenue', 'purchases', 'chats'].forEach(function (f) { tot[f] += k[f]; }); var nt = (N[d] || {})[c] || {}; return d.slice(5) + ' แผน ' + (nt.old || '-') + '→' + (nt.new || '-') + ' · ใช้ ' + r0(k.spend) + ' · ขาย ' + r0(k.revenue) + ' · ROAS ' + (k.spend ? r2(k.revenue / k.spend) : 0) + ' · ทัก ' + r0(k.chats) + ' · ซื้อ ' + r0(k.purchases); }); return { campaign: c.slice(0, 80), account: x.account, total: kpi(tot), days: days, _s: tot.spend }; }).sort(function (x, y) { return y._s - x._s; }).slice(0, Math.min(+a.limit || 8, 15));
+      rows.forEach(function (r) { delete r._s; });
+      return { note: 'แผน = ยอดเก่า→ยอดใหม่ ที่ทีม/AI กรอกไว้วันนั้น เทียบกับผลจริงวันนั้น ใช้ดูว่าที่เคยปรับแล้วได้ผลไหม', rows: rows };
+    },
+    learned_rules: function (a) {
+      var prod = matchProd(a.product); if (!prod) return { error: 'ระบุสินค้า' };
+      var L = {}; try { L = (window.aiPlanV2 && aiPlanV2._learn) ? aiPlanV2._learn(prod) : {}; } catch (e) {}
+      var rules = ((window.aiPlanV2 && aiPlanV2._S && aiPlanV2._S.rules) || {})[prod] || null;
+      return { product: prod, learned_from_admin_decisions: L.n || 0, agree_with_admin: L.acc ? Math.round(L.acc * 100) + '%' : '-', admin_style: L.kc ? 'เพิ่ม ' + L.kc.U + ' · ลด ' + L.kc.D + ' · คง ' + L.kc.K + ' · ปิด ' + L.kc.X + ' ครั้ง' : '-', learned_params: L.P ? { increase_factor: L.P.up, good_roas_3d: L.P.gR3, good_cost_per_purchase: L.P.gCpa, close_if_roas_below: L.P.cR } : null, admin_set_rules: rules, team_roas_rule: 'ROAS <1.0 ลด/ปิด · 1.0–1.59 ห้ามเพิ่ม · 1.6–1.99 +10–20% · ≥2.0 +30–50%' };
+    },
     list_products: function () { return { products: products(), note: 'ชื่อสินค้าที่ใช้ในแดชบอร์ด' }; },
     summary: function (a) {
       var pr = period(a.period), prod = matchProd(a.product), lv = a.level || (prod ? 'page' : 'product'), g = {}, tot = blank();
@@ -108,6 +121,8 @@
     ['budget_plan', 'แผนงบที่กรอกไว้ (ยอดเก่า → ยอดใหม่) ของวันใดวันหนึ่ง', { date: 'YYYY-MM-DD เว้นว่าง = วันนี้', product: 'ชื่อสินค้า', limit: 'จำนวนแถว' }],
     ['promo', 'ราคาและโปรโมชั่นขายจริงของสินค้า', { product: 'ชื่อสินค้า เว้นว่าง = ทั้งหมด' }],
     ['disabled_accounts', 'เช็คสดว่าบัญชีโฆษณาไหนถูกปิด/ใช้งานไม่ได้ (ช้า ~20 วิ)', {}]
+    ,['history', 'ประวัติย้อนหลังรายวันของแคมเปญ: แผนงบที่เคยกรอก (ยอดเก่า→ยอดใหม่) เทียบผลจริงแต่ละวัน ใช้เรียนรู้ว่าที่เคยปรับได้ผลไหม', { product: 'ชื่อสินค้า', account: 'ชื่อบัญชี', name_contains: 'คำในชื่อแคมเปญ', days: 'จำนวนวัน (สูงสุด 28)', limit: 'จำนวนแคมเปญ (สูงสุด 15)' }]
+    ,['learned_rules', 'สิ่งที่ AI กรอกยอดเรียนรู้จากการตัดสินใจของแอดมินมาแล้ว + กติกาที่ตั้งไว้ของสินค้า', { product: 'ชื่อสินค้า' }]
     ,['current_page', 'อ่านหน้าจอแดชบอร์ดที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ชื่อหน้า ตัวเลขบนการ์ด ตารางแคมเปญ หน้าต่างรายละเอียด)', {}]
   ].map(function (d) { var props = {}; Object.keys(d[2]).forEach(function (k) { props[k] = { type: 'string', description: d[2][k] }; }); return { type: 'function', function: { name: d[0], description: d[1], parameters: { type: 'object', properties: props, required: [] } } }; });
   async function run(name, args) {
