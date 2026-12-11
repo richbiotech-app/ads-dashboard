@@ -84,7 +84,22 @@
   }
   function promoContext() { return promos().map(function (p) { return p.n + ' (ต่อ' + (p.u || 'ชิ้น') + '): ' + (p.t || []).map(function (r) { return r[0] + ' = ' + r[2] + ' บาท (ได้ ' + r[1] + ' ' + (p.u || 'ชิ้น') + ' เฉลี่ย ' + Math.round(r[2] / (r[1] || 1)) + ' บาท/' + (p.u || 'ชิ้น') + ')'; }).join(', '); }).join('\n'); }
 
-  function quickSummary(prod, text) {
+  async function quickSummary(prod, text) {
+    var h = quickSummaryFB(prod, text);
+    var pd = /เมื่อวาน/.test(text) ? 'yesterday' : (/(\d+)\s*วัน/.exec(text) ? /(\d+)\s*วัน/.exec(text)[1] + 'd' : (/สัปดาห์|อาทิตย์/.test(text) ? '7d' : (/เดือน/.test(text) ? '30d' : 'today')));
+    if (pd === 'today') return h + '<div class="rbai-dim">ยอดขายจริงหลังบ้าน (CasperCall) ของวันนี้ยังไม่มี — ทีมคีย์เช้าวันถัดไป · ถาม "ยอดขายจริงเมื่อวาน" ได้</div>';
+    var r = null; try { r = await rbAiTools._T.backend_sales({ product: prod, days: String(pd === 'yesterday' ? 1 : parseInt(pd, 10) || 7) }); } catch (e) {}
+    if (!r || r.error || !r.total) return h;
+    var t = r.total, row = function (a, b) { return '<tr><td>' + a + '</td><td>' + b + '</td></tr>'; };
+    return '<b>ยอดขายจริงหลังบ้าน (CasperCall)</b><table class="rbai-tb">'
+      + row('ยอดขายจริง', '<b>฿' + fmt(t.sales) + '</b>')
+      + row('ออเดอร์', fmt(t.orders) + (t.bill ? ' (บิลละ ฿' + fmt(t.bill) + ')' : ''))
+      + row('ค่าแอด (ทีมคีย์)', '฿' + fmt(t.ads_keyed))
+      + (t.pct_ads ? row('%ADS', '<b>' + t.pct_ads + '</b>') + row('ROAS จริง', t.roas) + row('ต้นทุน/ออเดอร์', '฿' + fmt(t.cost_per_order)) : '')
+      + (t.close_pct ? row('%ปิด', t.close_pct + ' <span class="rbai-dim">(ออเดอร์ ÷ ทัก FB)</span>') : '')
+      + '</table><div class="rbai-dim">' + (r.from === r.to ? r.from : r.from + ' ถึง ' + r.to) + ' · ทุกช่องทาง ไม่กรองซุป</div><br>' + h;
+  }
+  function quickSummaryFB(prod, text) {
     var pd = /เมื่อวาน/.test(text) ? 'yesterday' : (/(\d+)\s*วัน/.exec(text) ? /(\d+)\s*วัน/.exec(text)[1] + 'd' : (/สัปดาห์|อาทิตย์/.test(text) ? '7d' : (/เดือน/.test(text) ? '30d' : 'today')));
     var s = rbAiTools._T.summary({ product: prod, period: pd, level: 'page' }), k = s.total;
     if (!k.spend) return 'ไม่มีข้อมูลค่าแอดของ <b>' + esc(prod) + '</b> ช่วง ' + esc(s.period);
@@ -173,7 +188,7 @@
       }
       var pid = (text.match(/\d{15,20}/) || [])[0];
       var qp = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
-      if (qp && /ใช้เงิน|ค่าแอด|ยอดขาย|roas|%ads|ทัก|ปิดการขาย|สรุปยอด/i.test(text) && !/หน้านี้|บัญชีนี้|แคมเปญนี้|ตัวนี้|วิเคราะห์|ควร|ทำไม|เพราะ/.test(text) && text.length < 80) out = quickSummary(qp, text);
+      if (qp && /ใช้เงิน|ค่าแอด|ยอดขาย|roas|%ads|ทัก|ปิดการขาย|สรุปยอด/i.test(text) && !/หน้านี้|บัญชีนี้|แคมเปญนี้|ตัวนี้|วิเคราะห์|ควร|ทำไม|เพราะ/.test(text) && text.length < 80) out = await quickSummary(qp, text);
       else if (/กรอกยอด|กรอกงบ|ลงยอด/.test(text) && text.length < 60) out = fillHere();
       else if (/ราคา|โปร|promo|price/i.test(text) && promoAnswer(text)) out = promoAnswer(text);
       else if (/^ค่าแอดวันนี้|ใช้เงิน.*วันนี้|วันนี้.*ใช้เงิน/.test(text) && !aiUrl()) out = spendToday(guessProd(text));
