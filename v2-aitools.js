@@ -180,8 +180,43 @@
       if (!p) { var rk = out.by_product.filter(function (x) { return x.pct_ads; }).map(function (x) { return { p: x.product, v: parseFloat(x.pct_ads), s: x.sales }; }).sort(function (x, y) { return y.v - x.v; }); out.ranking_pct_ads_worst_first = rk.map(function (x, i) { return (i + 1) + '. ' + x.p + ' ' + x.v + '%'; }); out.ranking_sales_most_first = out.by_product.map(function (x, i) { return (i + 1) + '. ' + x.product + ' ฿' + x.sales; }); out.how_to_rank = 'ใช้ลำดับใน ranking_* ได้เลย เรียงให้แล้ว ห้ามเรียงใหม่เอง · %ADS ยิ่งสูงยิ่งแย่'; }
       out.daily = rows.slice(p ? -31 : -10);
       return out;
+    },
+    list_pages: function () { return { pages: sbItems().map(function (e) { return e.name; }) }; },
+    read_page: async function (a) {
+      var it = findPage(a.page || a.name || '');
+      if (!it) return { error: 'ไม่พบหน้าชื่อนี้', pages: sbItems().map(function (e) { return e.name; }) };
+      var cur = document.querySelector('.sb-item.active'), same = cur && cur.id === it.id;
+      if (!same) it.el.click();
+      var last = '', stable = 0, txt = '';
+      for (var i = 0; i < 25; i++) {
+        await new Promise(function (r) { setTimeout(r, 800); });
+        txt = screen(9000, true);
+        if (txt.length > 300 && txt === last && !/กำลังโหลด|กำลังดึง|Loading/i.test(txt.slice(0, 1500))) { if (++stable >= 2) break; } else stable = 0;
+        last = txt;
+      }
+      if (!same && cur) { try { cur.click(); } catch (e) {} }
+      var q = String(a.query || '').trim(), out = txt;
+      if (q) {
+        var words = q.split(/\s+/).filter(function (w) { return w.length > 1; });
+        var hit = txt.split('\n').filter(function (l) { return words.some(function (w) { return l.indexOf(w) >= 0; }); });
+        out = txt.slice(0, 2500) + (hit.length ? '\n[บรรทัดที่เกี่ยวกับ "' + q + '"]\n' + hit.slice(0, 60).join('\n') : '');
+      }
+      return { page: it.name, text: out.slice(0, 5500), note: 'ข้อความจากหน้าจอแดชบอร์ด (ตามตัวกรองที่ตั้งไว้ล่าสุดของหน้านั้น) · ตารางเรียงตามที่หน้าแสดง' };
     }
   };
+  var PAGE_ALIAS = { 'นางฟ้า': 'sb-angel', 'โปรโมชั่น': 'sb-promo', 'ราคาโปร': 'sb-promo', 'ช่วงขายดี': 'sb-season', 'ขายดีแต่ละ': 'sb-season', 'เติมเงิน': 'sb-topup', 'แจ้งปัญหาทีม': 'sb-issues', 'วันหยุด': 'sb-leave', 'ค่าคอม': 'sb-comm', 'ชาร์ตอันดับ': 'sb-chartrank', 'benchmark': 'sb-benchmark', 'มาตรวัด': 'sb-benchmark', 'ตัวรุมยิง': 'sb-swarm', 'รายสัปดาห์': 'sb-weekly', 'เป้าประจำเดือน': 'sb-kpiv2', 'เป้าเดือน': 'sb-kpiv2', 'ประวัติการแก้ไข': 'sb-budgetlog', 'โดนปิดใช้งาน': 'sb-fbdisabled', 'คนทักรายเพจ': 'sb-chatpage', 'ข้อมูลผู้ซื้อ': 'sb-buyerdemo', 'แอดที่ยิง': 'sb-launched', 'เพจที่ใช้งาน': 'sb-activepages', 'ทีมกราฟิก': 'sb-mgrcom', 'งานรายวัน': 'sb-daily', 'เสนอคอนเทนต์': 'sb-ideas', 'แนะนำคอนเทนต์': 'sb-ai', 'วิเคราะห์วีดีโอ': 'sb-videoai', 'วิเคราะห์วิดีโอ': 'sb-videoai', 'ติดตามผล': 'sb-track', 'การแจ้งเตือน': 'sb-alert', 'กลุ่มเป้าหมาย': 'sb-home', 'เรียนรู้ถึงไหน': 'sb-ailearn', 'วิธียิง': 'sb-howto', 'วิเคราะห์อัตโนมัติ': 'sb-autobid' };
+  function sbItems() {
+    return Array.prototype.filter.call(document.querySelectorAll('[id^="sb-"].sb-item'), function (e) { return e.offsetParent !== null || e.getClientRects().length; })
+      .map(function (e) { return { id: e.id, el: e, name: e.textContent.trim().replace(/\s+/g, ' ') }; });
+  }
+  function findPage(q) {
+    var s = String(q || '').toLowerCase().replace(/\s+/g, ''); if (!s) return null;
+    var L = sbItems(), best = null;
+    L.forEach(function (it) { var n = it.name.toLowerCase().replace(/\s+/g, ''); if (n.length >= 4 && (s.indexOf(n) >= 0 || (s.length >= 4 && n.indexOf(s) >= 0)) && (!best || n.length > best.k)) best = { it: it, k: n.length }; });
+    if (best) return best.it;
+    for (var k in PAGE_ALIAS) { if (s.indexOf(k.toLowerCase()) >= 0) { var f = L.filter(function (x) { return x.id === PAGE_ALIAS[k]; })[0]; if (f) return f; } }
+    return null;
+  }
   var DEFS = [
     ['list_products', 'รายชื่อสินค้าทั้งหมดในแดชบอร์ด', {}],
     ['summary', 'สรุปค่าแอด ยอดขาย ROAS %ADS คนทัก ซื้อ แยกตามสินค้า/เพจ/บัญชี', { product: 'ชื่อสินค้า (ไทยหรืออังกฤษ) เว้นว่าง = ทุกสินค้า', level: 'product | page | account', period: 'today | yesterday | 3d | 7d | 14d | 30d | YYYY-MM-DD', limit: 'จำนวนแถว' }],
@@ -195,6 +230,8 @@
     ,['backend_sales', 'ยอดขายจริงหลังบ้าน CasperCall: ยอดขาย ออเดอร์ ค่าแอดที่ทีมคีย์ %ADS ROAS ยอดต่อบิล %ปิด รายวัน/รายสินค้า (ข้อมูลถึงเมื่อวาน) ใช้ตอบเรื่องยอดขายจริง %ADS กำไร', { product: 'ชื่อสินค้า เว้นว่าง = ทุกสินค้า', days: 'ย้อนหลังกี่วัน (ค่าเริ่มต้น 7 สูงสุด 62)', date: 'YYYY-MM-DD วันเดียว', month: 'YYYY-MM ทั้งเดือน' }]
     ,['history', 'ประวัติย้อนหลังรายวันของแคมเปญ: แผนงบที่เคยกรอก (ยอดเก่า→ยอดใหม่) เทียบผลจริงแต่ละวัน ใช้เรียนรู้ว่าที่เคยปรับได้ผลไหม', { product: 'ชื่อสินค้า', account: 'ชื่อบัญชี', name_contains: 'คำในชื่อแคมเปญ', days: 'จำนวนวัน (สูงสุด 28)', limit: 'จำนวนแคมเปญ (สูงสุด 15)' }]
     ,['learned_rules', 'สิ่งที่ AI กรอกยอดเรียนรู้จากการตัดสินใจของแอดมินมาแล้ว + กติกาที่ตั้งไว้ของสินค้า', { product: 'ชื่อสินค้า' }]
+    ,['list_pages', 'รายชื่อหน้า/เมนูทั้งหมดในแดชบอร์ด', {}]
+    ,['read_page', 'เปิดอ่านข้อมูลบนหน้าใดก็ได้ในแดชบอร์ด (เช่น คัดนางฟ้า, ชาร์ตอันดับ, เป้าประจำเดือน, สรุปรายสัปดาห์, เติมเงิน, ประวัติการแก้ไข) แล้วคืนข้อความบนหน้านั้น ใช้เมื่อถามถึงข้อมูลของหน้าอื่นที่ไม่ได้เปิดอยู่', { page: 'ชื่อหน้า/เมนู', query: 'คำที่อยากหาในหน้านั้น (ไม่ใส่ก็ได้)' }]
     ,['current_page', 'อ่านหน้าจอแดชบอร์ดที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ชื่อหน้า ตัวเลขบนการ์ด ตารางแคมเปญ หน้าต่างรายละเอียด)', {}]
   ].map(function (d) { var props = {}; Object.keys(d[2]).forEach(function (k) { props[k] = { type: 'string', description: d[2][k] }; }); return { type: 'function', function: { name: d[0], description: d[1], parameters: { type: 'object', properties: props, required: [] } } }; });
   async function run(name, args) {
@@ -202,5 +239,5 @@
     if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { args = {}; } }
     try { var out = await f(args || {}); var s = JSON.stringify(out); return s.length > 6000 ? s.slice(0, 6000) + '…(ตัดเหลือ 6000 ตัวอักษร)' : s; } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
   }
-  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd, screen: screen };
+  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd, screen: screen, findPage: findPage, pages: sbItems };
 })();
