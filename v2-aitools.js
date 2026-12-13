@@ -235,6 +235,29 @@
       top_roas: ro.slice(0, 12)
     };
   }
+  /* 13 ธ.ค.: ร้านอาหาร/คาเฟ่ใกล้บริษัท — OpenStreetMap (Overpass · ฟรี ไม่ต้องใช้คีย์) */
+  var OFFICE = { name: 'บริษัท รวยไบโอเทค จำกัด', addr: '38/6 ซ.งามวงศ์วาน 47 แยก 28 ทุ่งสองห้อง หลักสี่ กรุงเทพฯ 10210', lat: 13.866043, lon: 100.5578946 };
+  var NEAR = {};
+  async function nearbyPlaces(a) {
+    var kind = String((a && a.kind) || ''), rad = Math.min(Math.max(parseInt(a && a.radius, 10) || 1500, 300), 3000);
+    var am = /กาแฟ|คาเฟ่|cafe|coffee/i.test(kind) ? 'cafe' : 'restaurant|cafe|fast_food|food_court';
+    var key = am + '|' + rad;
+    if (!NEAR[key] || Date.now() - NEAR[key].t > 6 * 3600000) {
+      var q = '[out:json][timeout:25];(nwr(around:' + rad + ',' + OFFICE.lat + ',' + OFFICE.lon + ')[amenity~"' + am + '"];);out center tags;';
+      var els = null, urls = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+      for (var i = 0; i < urls.length && !els; i++) {
+        try { var r = await fetch(urls[i], { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) }); var t = await r.text(); if (t.trim()[0] === '{') els = JSON.parse(t).elements || []; } catch (e) {}
+      }
+      if (!els) return { error: 'ค้นแผนที่ไม่สำเร็จ ลองใหม่อีกครั้ง', office: OFFICE };
+      NEAR[key] = { t: Date.now(), els: els };
+    }
+    var p = Math.PI / 180, list = NEAR[key].els.map(function (e) {
+      var la = e.lat || (e.center || {}).lat, lo = e.lon || (e.center || {}).lon, x = (lo - OFFICE.lon) * p * Math.cos(OFFICE.lat * p), y = (la - OFFICE.lat) * p, d = Math.round(Math.sqrt(x * x + y * y) * 6371000), g = e.tags || {};
+      return { name: g['name:th'] || g.name || '(ไม่มีชื่อ)', type: { restaurant: 'ร้านอาหาร', cafe: 'คาเฟ่', fast_food: 'ร้านด่วน/ตามสั่ง', food_court: 'ศูนย์อาหาร' }[g.amenity] || g.amenity, cuisine: g.cuisine || '', hours: g.opening_hours || '', distance_m: d, walk_min: Math.max(1, Math.round(d / 80)), map: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((g.name || '') + ' ' + la + ',' + lo) };
+    }).filter(function (x) { return x.name !== '(ไม่มีชื่อ)'; }).sort(function (x, y) { return x.distance_m - y.distance_m; });
+    return { office: OFFICE.name + ' · ' + OFFICE.addr, radius_m: rad, count: list.length, places: list.slice(0, 20), more: 'https://www.google.com/maps/search/' + encodeURIComponent(am === 'cafe' ? 'คาเฟ่' : 'ร้านอาหาร') + '/@' + OFFICE.lat + ',' + OFFICE.lon + ',16z', source: 'OpenStreetMap (ข้อมูลร้านเล็กในไทยยังไม่ครบ · ไม่มีรีวิว)' };
+  }
+  T.nearby_places = function (a) { return nearbyPlaces(a || {}); };
   function sbItems() {
     return Array.prototype.filter.call(document.querySelectorAll('[id^="sb-"].sb-item'), function (e) { return e.offsetParent !== null || e.getClientRects().length; })
       .map(function (e) { return { id: e.id, el: e, name: e.textContent.trim().replace(/\s+/g, ' ') }; });
@@ -262,6 +285,7 @@
     ,['learned_rules', 'สิ่งที่ AI กรอกยอดเรียนรู้จากการตัดสินใจของแอดมินมาแล้ว + กติกาที่ตั้งไว้ของสินค้า', { product: 'ชื่อสินค้า' }]
     ,['list_pages', 'รายชื่อหน้า/เมนูทั้งหมดในแดชบอร์ด', {}]
     ,['read_page', 'เปิดอ่านข้อมูลบนหน้าใดก็ได้ในแดชบอร์ด (เช่น คัดนางฟ้า, ชาร์ตอันดับ, เป้าประจำเดือน, สรุปรายสัปดาห์, เติมเงิน, ประวัติการแก้ไข) แล้วคืนข้อความบนหน้านั้น ใช้เมื่อถามถึงข้อมูลของหน้าอื่นที่ไม่ได้เปิดอยู่', { page: 'ชื่อหน้า/เมนู', query: 'คำที่อยากหาในหน้านั้น (ไม่ใส่ก็ได้)' }]
+    ,['nearby_places', 'ร้านอาหาร/คาเฟ่ใกล้บริษัท รวยไบโอเทค (หลักสี่ งามวงศ์วาน 47) จาก OpenStreetMap พร้อมระยะทางเดิน', { kind: 'อาหาร | กาแฟ', radius: 'รัศมีเมตร (ค่าเริ่มต้น 1500 สูงสุด 3000)' }]
     ,['current_page', 'อ่านหน้าจอแดชบอร์ดที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ชื่อหน้า ตัวเลขบนการ์ด ตารางแคมเปญ หน้าต่างรายละเอียด)', {}]
   ].map(function (d) { var props = {}; Object.keys(d[2]).forEach(function (k) { props[k] = { type: 'string', description: d[2][k] }; }); return { type: 'function', function: { name: d[0], description: d[1], parameters: { type: 'object', properties: props, required: [] } } }; });
   async function run(name, args) {
@@ -269,5 +293,5 @@
     if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { args = {}; } }
     try { var out = await f(args || {}); var s = JSON.stringify(out); return s.length > 6000 ? s.slice(0, 6000) + '…(ตัดเหลือ 6000 ตัวอักษร)' : s; } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
   }
-  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd, screen: screen, findPage: findPage, pages: sbItems };
+  window.rbAiTools = { defs: DEFS, run: run, _T: T, matchProd: matchProd, screen: screen, findPage: findPage, pages: sbItems, nearby: nearbyPlaces };
 })();
