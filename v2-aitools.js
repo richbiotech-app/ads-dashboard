@@ -184,6 +184,7 @@
     list_pages: function () { return { pages: sbItems().map(function (e) { return e.name; }) }; },
     read_page: async function (a) {
       var it = findPage(a.page || a.name || '');
+      if (it && it.id === 'sb-angel') { var agS = angelSummary(a); if (agS) return agS; }
       if (!it) return { error: 'ไม่พบหน้าชื่อนี้', pages: sbItems().map(function (e) { return e.name; }) };
       var cur = document.querySelector('.sb-item.active'), same = cur && cur.id === it.id;
       if (!same) it.el.click();
@@ -205,6 +206,30 @@
     }
   };
   var PAGE_ALIAS = { 'นางฟ้า': 'sb-angel', 'โปรโมชั่น': 'sb-promo', 'ราคาโปร': 'sb-promo', 'ช่วงขายดี': 'sb-season', 'ขายดีแต่ละ': 'sb-season', 'เติมเงิน': 'sb-topup', 'แจ้งปัญหาทีม': 'sb-issues', 'วันหยุด': 'sb-leave', 'ค่าคอม': 'sb-comm', 'ชาร์ตอันดับ': 'sb-chartrank', 'benchmark': 'sb-benchmark', 'มาตรวัด': 'sb-benchmark', 'ตัวรุมยิง': 'sb-swarm', 'รายสัปดาห์': 'sb-weekly', 'เป้าประจำเดือน': 'sb-kpiv2', 'เป้าเดือน': 'sb-kpiv2', 'ประวัติการแก้ไข': 'sb-budgetlog', 'โดนปิดใช้งาน': 'sb-fbdisabled', 'คนทักรายเพจ': 'sb-chatpage', 'ข้อมูลผู้ซื้อ': 'sb-buyerdemo', 'แอดที่ยิง': 'sb-launched', 'เพจที่ใช้งาน': 'sb-activepages', 'ทีมกราฟิก': 'sb-mgrcom', 'งานรายวัน': 'sb-daily', 'เสนอคอนเทนต์': 'sb-ideas', 'แนะนำคอนเทนต์': 'sb-ai', 'วิเคราะห์วีดีโอ': 'sb-videoai', 'วิเคราะห์วิดีโอ': 'sb-videoai', 'ติดตามผล': 'sb-track', 'การแจ้งเตือน': 'sb-alert', 'กลุ่มเป้าหมาย': 'sb-home', 'เรียนรู้ถึงไหน': 'sb-ailearn', 'วิธียิง': 'sb-howto', 'วิเคราะห์อัตโนมัติ': 'sb-autobid' };
+  function angelSummary(a) {
+    if (!window.angelV2 || !angelV2.data) return null;
+    var R = null; try { R = angelV2.data(); } catch (e) { return null; }
+    if (!R) return null;
+    var A = accMap(), p = matchProd((a && (a.product || a.query)) || '');
+    var pr = function (acc) { return (A[acc] || {}).prod || ''; };
+    var r0 = function (x) { return Math.round(x || 0); };
+    var ch = (R.chat || []).filter(function (x) { return !p || pr(x.c.acc) === p; }).map(function (x) {
+      return { campaign: x.c.name, account: x.c.acc, product: pr(x.c.acc), grade: x.grade || '-', spend_5d: r0(x.s), chats_5d: x.ch, cost_per_chat: r0(x.cpc), days_counted: x.n, done: !!x.done };
+    });
+    var GI = { 'A+': 0, A: 1, B: 2 };
+    ch.sort(function (x, y) { var gx = GI[x.grade] !== undefined ? GI[x.grade] : 9, gy = GI[y.grade] !== undefined ? GI[y.grade] : 9; return gx - gy || x.cost_per_chat - y.cost_per_chat; });
+    var ro = (R.roas || []).filter(function (x) { return !p || pr(x.c.acc) === p; }).map(function (x) {
+      var g = x.b.grade; return { campaign: x.c.name, account: x.c.acc, product: pr(x.c.acc), grade: Array.isArray(g) ? g[0] : g, roas_3d: Math.round(x.b.ro * 100) / 100, spend_3d: r0(x.b.s), sales_3d_fb: r0(x.b.v), from: x.b.from };
+    });
+    ro.sort(function (x, y) { return y.roas_3d - x.roas_3d; });
+    return {
+      page: 'คัดนางฟ้า', product: p || 'ทุกสินค้า',
+      note: 'เกณฑ์ 1 = ทักถูก (ค่าแอด/ทัก 5 วันแรก เกรด A+/A/B ยิ่งถูกยิ่งดี) · เกณฑ์ 2 = ROAS 3 วันติดกัน (ยอดขาย FB) · รายการเรียงให้แล้ว ใช้ลำดับนี้ตอบ ห้ามเรียงเอง',
+      criteria1_count: ch.length, criteria2_count: ro.length,
+      top_cheap_chat: ch.slice(0, 12),
+      top_roas: ro.slice(0, 12)
+    };
+  }
   function sbItems() {
     return Array.prototype.filter.call(document.querySelectorAll('[id^="sb-"].sb-item'), function (e) { return e.offsetParent !== null || e.getClientRects().length; })
       .map(function (e) { return { id: e.id, el: e, name: e.textContent.trim().replace(/\s+/g, ' ') }; });
