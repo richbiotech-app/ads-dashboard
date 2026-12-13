@@ -92,6 +92,27 @@
     if (p && window.rbAiTools && rbAiTools._T.learned_rules) { try { var L = await rbAiTools._T.learned_rules({ product: p }); var lp = L.learned_params || {}; h += '<br><br><b>AI เรียนรู้จากการกรอกของแอดมิน · ' + esc(p) + '</b><br>เรียนจาก ' + (L.learned_from_admin_decisions || 0) + ' ครั้ง · ตรงกับแอดมิน ' + esc(L.agree_with_admin || '-') + '<br>สไตล์แอดมิน: ' + esc(L.admin_style || '-') + '<br>ROAS 3 วันที่ถือว่าดี ' + (lp.good_roas_3d || '-') + ' · ฿/ซื้อที่ดี ≤ ' + (lp.good_cost_per_purchase || '-') + ' · ปิดถ้า ROAS &lt; ' + (lp.close_if_roas_below || '-'); } catch (e) {} }
     return h + '<div class="rbai-dim">ใช้ตอนกด "🤖 AI กรอกยอดอัตโนมัติ" · ดูการเรียนรู้เต็มที่หน้า "AI เรียนรู้ถึงไหน"' + (p ? '' : ' · พิมพ์ชื่อสินค้าต่อท้ายเพื่อดูที่ AI เรียนรู้ของสินค้านั้น') + '</div>';
   }
+  /* 13 ธ.ค.: รีวิวร้านอาหารของพนักงาน (Worker KV food:reviews · ชื่อผู้รีวิวจากบัญชีที่ล็อกอิน) */
+  var FW = 'https://richbiotech-fb-proxy.ads02.workers.dev/_food/';
+  function ftok() { try { return localStorage.getItem('rb_auth_token') || ''; } catch (e) { return ''; } }
+  function fnorm(s) { return String(s || '').toLowerCase().replace(/^ร้าน/, '').replace(/[\s\-_.·'"()]/g, ''); }
+  function fstars(n) { var r = Math.round(n * 2) / 2, f = Math.floor(r); return '★★★★★'.slice(0, f) + (r > f ? '½' : '') + '<span style="color:#CBD5E1">' + '★★★★★'.slice(0, 5 - Math.ceil(r)) + '</span>'; }
+  async function foodList() { var r = await fetch(FW + 'list', { method: 'POST', body: JSON.stringify({ token: ftok() }) }); var j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
+  function foodAgg(rv) { var A = {}; (rv || []).forEach(function (x) { var k = fnorm(x.name), a = A[k] || (A[k] = { name: x.name, n: 0, sum: 0, last: [] }); a.n++; a.sum += x.stars; if (a.last.length < 3) a.last.push(x); }); Object.keys(A).forEach(function (k) { A[k].avg = A[k].sum / A[k].n; }); return A; }
+  function foodMatch(A, name) { var k = fnorm(name); if (A[k]) return A[k]; var hit = null; Object.keys(A).forEach(function (x) { if (!hit && k.length >= 3 && x.length >= 3 && (x.indexOf(k) >= 0 || k.indexOf(x) >= 0)) hit = A[x]; }); return hit; }
+  function parseReview(text) {
+    var m = /^\s*(?:รีวิว|ให้ดาว|ให้คะแนน)\s*(?:ร้าน)?\s*(.+?)\s+([1-5]|[⭐★]{1,5})\s*(?:ดาว|⭐|★)?\s*(.*)$/.exec(text);
+    if (!m) return null; var st = /^\d$/.test(m[2]) ? +m[2] : m[2].length;
+    return { name: m[1].replace(/\s+/g, ' ').trim(), stars: st, text: (m[3] || '').trim() };
+  }
+  async function foodAdd(rv) {
+    var r = await fetch(FW + 'add', { method: 'POST', body: JSON.stringify({ token: ftok(), name: rv.name, stars: rv.stars, text: rv.text }) }); var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) return '⚠️ บันทึกรีวิวไม่สำเร็จ' + (j.error === 'auth' ? ' — ต้องล็อกอินแดชบอร์ดก่อน' : j.error === 'rate' ? ' — รีวิวเกิน 20 ครั้ง/ชม.' : ' (' + (j.error || r.status) + ')');
+    var A = {}; try { A = foodAgg((await foodList()).reviews); } catch (e) {} var a = foodMatch(A, rv.name);
+    return '✅ บันทึกรีวิวแล้ว<br><b>' + esc(j.item.name) + '</b> ' + fstars(j.item.stars) + (j.item.text ? '<br>“' + esc(j.item.text) + '”' : '') + '<div class="rbai-dim">โดย ' + esc(j.item.by) + (a ? ' · ตอนนี้เฉลี่ย ' + a.avg.toFixed(1) + ' ดาว จาก ' + a.n + ' รีวิว' : '') + '</div>';
+  }
+  function foodReviewsHtml(a) { return '<b>' + esc(a.name) + '</b> ' + fstars(a.avg) + ' <span class="rbai-dim">' + a.avg.toFixed(1) + ' (' + a.n + ' รีวิว)</span>' + a.last.map(function (x) { return '<div class="rbai-dim">• ' + fstars(x.stars) + ' ' + esc(x.by) + (x.text ? ': ' + esc(x.text) : '') + ' · ' + new Date(x.t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + '</div>'; }).join(''); }
+  var FOOD_BTN = '<div style="margin-top:6px"><button style="font:inherit;font-size:12.5px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;border-radius:99px;padding:4px 10px;cursor:pointer" onclick="var i=document.getElementById(\'rbaiInp\');i.value=\'รีวิว ร้าน  5 ดาว \';i.focus();i.setSelectionRange(10,10)">⭐ รีวิวร้านที่ไปกินมา</button></div><div class="rbai-dim">พิมพ์ เช่น “รีวิว ร้านแม่กิ่ง 4 ดาว กะเพราอร่อย ราคาถูก” · ชื่อผู้รีวิวมาจากบัญชีที่ล็อกอิน</div>';
   function promoMenu() { var L = promos(); if (!L.length) return 'ยังโหลดราคาโปรไม่ได้ ลองเปิดหน้า "ราคาและโปรโมชั่นสินค้า" แล้วถามใหม่'; return 'เลือกสินค้าที่อยากดูราคาโปร:<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + L.map(function (p) { return '<button style="font:inherit;font-size:12.5px;border:1px solid #DDD6FE;background:#F5F3FF;color:#5B21B6;border-radius:99px;padding:4px 10px;cursor:pointer" onclick="rbAiChat.send(this.dataset.q)" data-q="ราคาโปร ' + esc(p.n) + '">' + esc(p.n) + '</button>'; }).join('') + '</div>'; }
   function promoAnswer(text) {
     var H = findPromo(text); if (!H.length) return null;
@@ -216,12 +237,31 @@
         S.busy = false; add(false, '<div style="white-space:pre-wrap">' + esc(lt) + '</div><div class="rbai-dim">รายงานเดียวกับใน LINE · ยอดขาย/ซื้อจาก CasperCall · ค่าแอด/ทักจาก FB</div>'); paintHead(); return;
       }
       if (/กฎ|กติกา|หลักการ|เกณฑ์/.test(text) && /วิเคราะห์|ปรับงบ|เพิ่มงบ|ลดงบ|กรอก|roas|ยิง|ปิดแคมเปญ/i.test(text) && text.length < 80) { var rq = await rulesAnswer(text); S.busy = false; add(false, rq); paintHead(); return; }
+      var frv = parseReview(text);
+      if (frv) { progress('กำลังบันทึกรีวิว…'); var fo = await foodAdd(frv); S.busy = false; add(false, fo); paintHead(); return; }
+      if (/^\s*(รีวิว|ดาว|คะแนน)\s*(ร้าน)?\s*\S/.test(text) && !/แอด|แคมเปญ|คลิป|โพสต์|เพจ/.test(text)) {
+        var fq = text.replace(/^\s*(รีวิว|ดาว|คะแนน)\s*(ร้าน)?\s*/, '').trim(), fh;
+        try { var FA = foodAgg((await foodList()).reviews), fa = foodMatch(FA, fq); fh = fa ? foodReviewsHtml(fa) : 'ยังไม่มีใครรีวิวร้าน “' + esc(fq) + '”'; } catch (e) { fh = '⚠️ ดึงรีวิวไม่ได้ (ต้องล็อกอินแดชบอร์ด)'; }
+        S.busy = false; add(false, fh + FOOD_BTN); paintHead(); return;
+      }
+      if (/ร้าน/.test(text) && /อร่อย|ดาว|คะแนน|รีวิว|ดีสุด|ท็อป|อันดับ/.test(text) && !/แอด|แคมเปญ|เพจ|โปร|คลิป/.test(text)) {
+        var rh;
+        try { var RA = foodAgg((await foodList()).reviews), RL = Object.keys(RA).map(function (k) { return RA[k]; }).sort(function (x, y) { return y.avg - x.avg || y.n - x.n; });
+          rh = RL.length ? '<b>ร้านที่พนักงานให้ดาวสูงสุด</b>' + RL.slice(0, 10).map(function (a, i) { return '<div style="margin-top:4px">' + (i + 1) + '. ' + foodReviewsHtml({ name: a.name, avg: a.avg, n: a.n, last: a.last.slice(0, 1) }) + '</div>'; }).join('') : 'ยังไม่มีใครรีวิวร้านเลย มาเป็นคนแรกกัน 😋';
+        } catch (e) { rh = '⚠️ ดึงรีวิวไม่ได้ (ต้องล็อกอินแดชบอร์ด)'; }
+        S.busy = false; add(false, rh + FOOD_BTN); paintHead(); return;
+      }
       if (/ร้าน|กินข้าว|ของกิน|อาหาร|กาแฟ|คาเฟ่|ข้าวเที่ยง|มื้อ/.test(text) && /แถว|ใกล้|รอบ|บริษัท|ออฟฟิศ|ที่ทำงาน|ไปกิน/.test(text) && !/โปร|ราคาขาย|แอด|แคมเปญ|เพจ/.test(text) && window.rbAiTools && rbAiTools.nearby) {
         progress('กำลังค้นร้านใกล้บริษัท…');
-        var nr = await rbAiTools.nearby({ kind: /กาแฟ|คาเฟ่/.test(text) ? 'กาแฟ' : 'อาหาร' }), nh;
+        var cafe = /กาแฟ|คาเฟ่/.test(text), NA = {}, nh;
+        var npr = rbAiTools.nearby({ kind: cafe ? 'กาแฟ' : 'อาหาร' }); try { NA = foodAgg((await foodList()).reviews); } catch (e) {}
+        var nr = await npr, used = {};
+        var srow = function (name) { var a = foodMatch(NA, name); if (!a) return ''; used[fnorm(a.name)] = 1; return '<br>' + fstars(a.avg) + ' <span class="rbai-dim">' + a.avg.toFixed(1) + ' (' + a.n + ')</span>'; };
         if (nr.error || !nr.count) nh = (nr.error || 'ไม่พบร้านในแผนที่') + ' · <a href="' + (nr.more || 'https://www.google.com/maps') + '" target="_blank" rel="noopener">เปิด Google Maps</a>';
-        else nh = '<b>' + (/กาแฟ|คาเฟ่/.test(text) ? 'คาเฟ่' : 'ร้านอาหาร') + 'ใกล้บริษัท</b> (รัศมี ' + (nr.radius_m / 1000) + ' กม.)<table class="rbai-tb">' + nr.places.slice(0, 10).map(function (p) { return '<tr><td><a href="' + p.map + '" target="_blank" rel="noopener">' + esc(p.name) + '</a><br><span class="rbai-dim">' + esc(p.type + (p.hours ? ' · ' + p.hours : '')) + '</span></td><td>' + p.distance_m + ' ม.<br><span class="rbai-dim">เดิน ~' + p.walk_min + ' นาที</span></td></tr>'; }).join('') + '</table><div class="rbai-dim">ข้อมูล © OpenStreetMap — ร้านเล็กยังไม่ครบ · <a href="' + nr.more + '" target="_blank" rel="noopener">ดูร้านทั้งหมด + รีวิวบน Google Maps</a></div>';
-        S.busy = false; add(false, nh); paintHead(); return;
+        else nh = '<b>' + (cafe ? 'คาเฟ่' : 'ร้านอาหาร') + 'ใกล้บริษัท</b> (รัศมี ' + (nr.radius_m / 1000) + ' กม.)<table class="rbai-tb">' + nr.places.slice(0, 10).map(function (p) { return '<tr><td><a href="' + p.map + '" target="_blank" rel="noopener">' + esc(p.name) + '</a>' + srow(p.name) + '<br><span class="rbai-dim">' + esc(p.type + (p.hours ? ' · ' + p.hours : '')) + '</span></td><td>' + p.distance_m + ' ม.<br><span class="rbai-dim">เดิน ~' + p.walk_min + ' นาที</span></td></tr>'; }).join('') + '</table><div class="rbai-dim">ข้อมูลร้าน © OpenStreetMap — ร้านเล็กยังไม่ครบ · <a href="' + nr.more + '" target="_blank" rel="noopener">ดูทั้งหมด + รีวิวบน Google Maps</a></div>';
+        var extra = Object.keys(NA).filter(function (k) { return !used[k]; }).map(function (k) { return NA[k]; }).sort(function (x, y) { return y.avg - x.avg || y.n - x.n; }).slice(0, 5);
+        if (extra.length) nh += '<br><b>ร้านที่พนักงานรีวิวไว้</b>' + extra.map(function (a) { return '<div style="margin-top:4px">' + foodReviewsHtml({ name: a.name, avg: a.avg, n: a.n, last: a.last.slice(0, 1) }) + '</div>'; }).join('');
+        S.busy = false; add(false, nh + FOOD_BTN); paintHead(); return;
       }
       var qp = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
       if (qp) S.lastProd = qp; else if (S.lastProd && text.length < 40 && /เมื่อวาน|วันนี้|\d+\s*วัน|สัปดาห์|อาทิตย์|เดือน/.test(text) && /ยอด|ค่าแอด|ใช้เงิน|roas|%ads|ล่ะ|ละ/i.test(text)) qp = S.lastProd;
