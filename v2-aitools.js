@@ -196,6 +196,11 @@
         last = txt;
       }
       if (!same && cur) { try { cur.click(); } catch (e) {} }
+      if (it.id === 'sb-mgrcom') {
+        var L = txt.split('\n').map(function (x) { return x.trim(); }), ppl = [];
+        for (var j = 0; j < L.length - 2; j++) { var m2 = /^฿([\d,]+)$/.exec(L[j + 1]), m3 = /^ยิง ฿([\d,]+) · ได้คอม (\d+) วัน-สินค้า/.exec(L[j + 2]); if (m2 && m3 && L[j] && !/ไม่ระบุ/.test(L[j])) ppl.push({ person: L[j], commission: +m2[1].replace(/,/g, ''), ad_spend: +m3[1].replace(/,/g, ''), commission_days: +m3[2] }); }
+        if (ppl.length) { ppl.sort(function (x, y) { return y.commission - x.commission; }); return { page: it.name, note: 'ค่าคอมทีมกราฟิก (คนดูแลเพจ) รอบ 26–25 ที่หน้าเลือกอยู่ (ปกติ = รอบปัจจุบัน 26 พ.ย. – 25 ธ.ค.) · เรียงค่าคอมมาก→น้อยแล้ว · ไม่นับแถว ไม่ระบุ', total_commission: ppl.reduce(function (s, x) { return s + x.commission; }, 0), total_ad_spend: ppl.reduce(function (s, x) { return s + x.ad_spend; }, 0), people: ppl, text: txt.slice(0, 1500) }; }
+      }
       var q = String(a.query || '').trim(), out = txt;
       if (q) {
         var words = q.split(/\s+/).filter(function (w) { return w.length > 1; });
