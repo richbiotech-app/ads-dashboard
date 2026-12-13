@@ -314,7 +314,7 @@
   }
   /* 8 ธ.ค.: กดชื่อแคมเปญ → ไปหน้าบัญชีใน Facebook Ads แล้วเปิดรายละเอียดแคมเปญนั้น */
   function go(tab, i) { var L = window._angelLast; var x = L && L[tab] && L[tab][i]; if (!x) return; var c = x.c; if (window.fbV2 && fbV2.goCamp) fbV2.goCamp(c.acc, c.name, c.id); else clip(tab, i); }
-  window.angelV2 = { go: go,
+  window.angelV2 = { go: go, data: function (m) { return compute(m || S.m || monthsBack(4)[0]); },
     set: function (k, v) { S[k] = v; render(); if (k !== 'tab') window.scrollTo(0, 0); },
     q: function (v) { S.q = v; clearTimeout(qT); qT = setTimeout(function () { S._f = true; render(); }, 250); },
     csv: csv, render: render, open: open, clip: clip, closeClip: closeClip
