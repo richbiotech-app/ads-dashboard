@@ -214,7 +214,7 @@
     var pr = function (acc) { return (A[acc] || {}).prod || ''; };
     var r0 = function (x) { return Math.round(x || 0); };
     var ch = (R.chat || []).filter(function (x) { return !p || pr(x.c.acc) === p; }).map(function (x) {
-      return { campaign: x.c.name, account: x.c.acc, product: pr(x.c.acc), grade: x.grade || '-', spend_5d: r0(x.s), chats_5d: x.ch, cost_per_chat: r0(x.cpc), days_counted: x.n, done: !!x.done };
+      return { campaign: x.c.name, account: x.c.acc, product: pr(x.c.acc), grade: (Array.isArray(x.grade) ? x.grade[0] : x.grade) || '-', spend_5d: r0(x.s), chats_5d: x.ch, cost_per_chat: r0(x.cpc), days_counted: x.n, done: !!x.done };
     });
     var GI = { 'A+': 0, A: 1, B: 2 };
     ch.sort(function (x, y) { var gx = GI[x.grade] !== undefined ? GI[x.grade] : 9, gy = GI[y.grade] !== undefined ? GI[y.grade] : 9; return gx - gy || x.cost_per_chat - y.cost_per_chat; });
