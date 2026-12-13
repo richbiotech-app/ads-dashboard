@@ -140,16 +140,20 @@
       + 'ถ้าสั่ง "วิเคราะห์หน้านี้/บัญชีนี้": ดูชื่อบัญชีจากหน้าจอ แล้วเรียก campaigns(account=บัญชีนั้น, period=3d) + history(account=บัญชีนั้น, days=7) + learned_rules(สินค้า) แล้วสรุปทีละแคมเปญ: ROAS 3 วัน · แนวโน้ม · ที่เคยปรับแล้วได้ผลไหม · เสนอยอดใหม่ (ปัดหลักร้อย ขั้นต่ำ 200 หรือ ปิด) ตามกติกา ROAS และสไตล์ที่แอดมินเคยตัดสินใจ · ปิดท้ายบอกว่าสั่ง "กรอกยอดหน้านี้" ได้\n'
       + 'ถามยอดวันเดียว (เช่น เมื่อวาน) ให้เรียก backend_sales(date=YYYY-MM-DD) หรือ days=1 แล้วใช้ total ตรง ๆ ห้ามคำนวณหรือเลือกจาก daily เอง · คำถามต่อเนื่องที่ไม่บอกสินค้า ให้ใช้สินค้าจากคำถามก่อนหน้า\n'
       + 'ยอดขายจริง (หลังบ้าน CasperCall): ถามเรื่องยอดขาย ออเดอร์ %ADS ยอดต่อบิล %ปิด ของสินค้า/วัน/เดือน ให้เรียก backend_sales ก่อนเสมอ แล้วตอบด้วยตัวเลขนั้น (บอกว่าเป็นยอดหลังบ้านถึงวันไหน) · ยอดขาย FB (summary) เป็นแค่ยอดที่ Facebook นับ ไม่ใช่ยอดจริง ใช้เทียบแคมเปญเท่านั้น · %ADS เป้าบริษัทไม่เกิน 56%\n'
+      + 'ข้อมูลหน้าอื่นในแดชบอร์ด (เช่น คัดนางฟ้า ชาร์ตอันดับ เป้าประจำเดือน สรุปรายสัปดาห์ เติมเงิน ประวัติการแก้ไข แจ้งปัญหาทีม ฯลฯ): เรียก read_page(page=ชื่อหน้า) แล้วตอบจากข้อความนั้น · ไม่รู้ชื่อหน้าเรียก list_pages · ถ้ามี [ข้อมูลจากหน้า ...] แนบมาในคำถามแล้ว ให้ตอบจากข้อมูลนั้นเลย\n'
       + 'สำคัญมาก: ตอบจากข้อมูลที่ได้จากเครื่องมือหรือข้อมูลด้านล่างเท่านั้น ถ้าข้อมูลที่ถามไม่มีจริง ให้ตอบว่า "ไม่มีข้อมูลนี้ในแดชบอร์ด" ห้ามเดาหรือแต่งตัวเลขเด็ดขาด · ห้ามเอา ฿/ทัก หรือค่าแอดมาตอบเป็นราคาสินค้า\n'
       + 'ราคาและโปรโมชั่นสินค้า (ราคาขายจริงให้ลูกค้า):\n' + promoContext() + '\n'
       + 'หน้าที่ผู้ใช้กำลังดูอยู่ตอนนี้ (ใช้เฉพาะตอบคำถามแบบ "หน้านี้" "บัญชีนี้" · ตัวเลขบนจอเป็นของบัญชีหรือแคมเปญเดียว ห้ามเอาไปตอบยอดรวมของสินค้า ต้องเรียก summary แทน · อยากเห็นรายละเอียดเพิ่มให้เรียก current_page):\n' + ((window.rbAiTools && rbAiTools.screen) ? rbAiTools.screen(900, true) : '-') + '\n'
       + 'ข้อมูลวันนี้: ' + spendToday('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
   }
+  function fixVoice(s) { if (!s || /ข้อความตอบลูกค้า/.test(s)) return s; return s.replace(/(นะ)?(ค่ะ|คะ)(?=\s*[.!)]?\s*(\n|$))/g, function (m0, na) { return (na || '') + 'ครับ'; }).replace(/ดิฉัน/g, 'ผม'); }
   async function askAI(text) {
     var u = aiUrl(); if (!u) return null;
     var hist = S.msgs.filter(function (m) { return m.llm; }).slice(-8).map(function (m) { return { role: m.me ? 'user' : 'assistant', content: m.raw }; });
     if (hist.length && hist[hist.length - 1].role === 'user' && hist[hist.length - 1].content === text) hist.pop();
-    var tools = (window.rbAiTools || {}).defs, msgs = [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: text }]);
+    var pre = '', pg = (window.rbAiTools && rbAiTools.findPage) ? rbAiTools.findPage(text) : null, curA = document.querySelector('.sb-item.active');
+    if (pg && (!curA || curA.id !== pg.id)) { progress('กำลังเปิดอ่านหน้า "' + pg.name + '"…'); try { var rp = await rbAiTools._T.read_page({ page: pg.name }); if (rp && rp.text) pre = '[ข้อมูลจากหน้า "' + rp.page + '" ในแดชบอร์ด — ใช้ตอบคำถามนี้]\n' + rp.text + '\n\n[คำถาม] '; } catch (e) {} }
+    var tools = (window.rbAiTools || {}).defs, msgs = [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: pre + text }]);
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 180000), noThink = true;
     function call() { var b = { model: aiModel(), stream: false, messages: msgs, options: { num_ctx: 12288 } }; if (noThink) b.think = false; if (tools) b.tools = tools; return fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); }
     try {
@@ -164,7 +168,7 @@
           continue;
         }
         clearTimeout(to); S.online = true;
-        return (m.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim() || '(AI ไม่ได้ตอบ)';
+        return fixVoice((m.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim()) || '(AI ไม่ได้ตอบ)';
       }
       clearTimeout(to); S.online = true; return 'ดึงข้อมูลหลายรอบเกินไป ลองถามให้แคบลงอีกนิดครับ';
     } catch (e) { clearTimeout(to); S.online = false; throw e; }
