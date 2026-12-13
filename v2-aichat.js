@@ -216,6 +216,13 @@
         S.busy = false; add(false, '<div style="white-space:pre-wrap">' + esc(lt) + '</div><div class="rbai-dim">รายงานเดียวกับใน LINE · ยอดขาย/ซื้อจาก CasperCall · ค่าแอด/ทักจาก FB</div>'); paintHead(); return;
       }
       if (/กฎ|กติกา|หลักการ|เกณฑ์/.test(text) && /วิเคราะห์|ปรับงบ|เพิ่มงบ|ลดงบ|กรอก|roas|ยิง|ปิดแคมเปญ/i.test(text) && text.length < 80) { var rq = await rulesAnswer(text); S.busy = false; add(false, rq); paintHead(); return; }
+      if (/ร้าน|กินข้าว|ของกิน|อาหาร|กาแฟ|คาเฟ่|ข้าวเที่ยง|มื้อ/.test(text) && /แถว|ใกล้|รอบ|บริษัท|ออฟฟิศ|ที่ทำงาน|ไปกิน/.test(text) && !/โปร|ราคาขาย|แอด|แคมเปญ|เพจ/.test(text) && window.rbAiTools && rbAiTools.nearby) {
+        progress('กำลังค้นร้านใกล้บริษัท…');
+        var nr = await rbAiTools.nearby({ kind: /กาแฟ|คาเฟ่/.test(text) ? 'กาแฟ' : 'อาหาร' }), nh;
+        if (nr.error || !nr.count) nh = (nr.error || 'ไม่พบร้านในแผนที่') + ' · <a href="' + (nr.more || 'https://www.google.com/maps') + '" target="_blank" rel="noopener">เปิด Google Maps</a>';
+        else nh = '<b>' + (/กาแฟ|คาเฟ่/.test(text) ? 'คาเฟ่' : 'ร้านอาหาร') + 'ใกล้บริษัท</b> (รัศมี ' + (nr.radius_m / 1000) + ' กม.)<table class="rbai-tb">' + nr.places.slice(0, 10).map(function (p) { return '<tr><td><a href="' + p.map + '" target="_blank" rel="noopener">' + esc(p.name) + '</a><br><span class="rbai-dim">' + esc(p.type + (p.hours ? ' · ' + p.hours : '')) + '</span></td><td>' + p.distance_m + ' ม.<br><span class="rbai-dim">เดิน ~' + p.walk_min + ' นาที</span></td></tr>'; }).join('') + '</table><div class="rbai-dim">ข้อมูล © OpenStreetMap — ร้านเล็กยังไม่ครบ · <a href="' + nr.more + '" target="_blank" rel="noopener">ดูร้านทั้งหมด + รีวิวบน Google Maps</a></div>';
+        S.busy = false; add(false, nh); paintHead(); return;
+      }
       var qp = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
       if (qp) S.lastProd = qp; else if (S.lastProd && text.length < 40 && /เมื่อวาน|วันนี้|\d+\s*วัน|สัปดาห์|อาทิตย์|เดือน/.test(text) && /ยอด|ค่าแอด|ใช้เงิน|roas|%ads|ล่ะ|ละ/i.test(text)) qp = S.lastProd;
       if (qp && /ใช้เงิน|ค่าแอด|ยอด(?!เยี่ยม)|roas|%ads|ทัก|ปิดการขาย|สรุปยอด/i.test(text) && !/หน้านี้|บัญชีนี้|แคมเปญนี้|ตัวนี้|วิเคราะห์|ควร|ทำไม|เพราะ/.test(text) && text.length < 80) out = await quickSummary(qp, text);
