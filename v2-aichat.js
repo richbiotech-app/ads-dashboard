@@ -152,7 +152,7 @@
     var hist = S.msgs.filter(function (m) { return m.llm; }).slice(-8).map(function (m) { return { role: m.me ? 'user' : 'assistant', content: m.raw }; });
     if (hist.length && hist[hist.length - 1].role === 'user' && hist[hist.length - 1].content === text) hist.pop();
     var pre = '', pg = (window.rbAiTools && rbAiTools.findPage) ? rbAiTools.findPage(text) : null, curA = document.querySelector('.sb-item.active');
-    if (pg && (!curA || curA.id !== pg.id)) { progress('กำลังเปิดอ่านหน้า "' + pg.name + '"…'); try { var rp = await rbAiTools._T.read_page({ page: pg.name, query: text }); if (rp && (rp.text || rp.top_roas)) pre = '[ข้อมูลจากหน้า "' + rp.page + '" ในแดชบอร์ด — ใช้ตอบคำถามนี้]\n' + (rp.text || JSON.stringify(rp)) + '\n\n[คำถาม] '; } catch (e) {} }
+    if (pg && (!curA || curA.id !== pg.id)) { progress('กำลังเปิดอ่านหน้า "' + pg.name + '"…'); try { var rp = await rbAiTools._T.read_page({ page: pg.name, query: text }); if (rp && (rp.text || rp.top_roas)) pre = '[ข้อมูลจากหน้า "' + rp.page + '" ในแดชบอร์ด — ใช้ตอบคำถามนี้]\n' + ((rp.people || rp.top_roas) ? JSON.stringify(Object.assign({}, rp, { text: undefined })) : rp.text) + '\n\n[คำถาม] '; } catch (e) {} }
     var tools = (window.rbAiTools || {}).defs, msgs = [{ role: 'system', content: sysPrompt() }].concat(hist, [{ role: 'user', content: pre + text }]);
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 180000), noThink = true;
     function call() { var b = { model: aiModel(), stream: false, messages: msgs, options: { num_ctx: 12288 } }; if (noThink) b.think = false; if (tools) b.tools = tools; return fetch(u + '/api/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); }
