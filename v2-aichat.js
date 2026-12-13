@@ -84,6 +84,14 @@
     return hit;
   }
   function promoText(p) { return p.txt || (p.t || []).map(function (r) { return '👉 ' + r[0] + ' ราคา ' + Number(r[2]).toLocaleString('en-US') + '.-' + (r[3] ? ' ' + r[3] : ''); }).join('\n'); }
+  async function rulesAnswer(text) {
+    var p = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
+    var h = '<b>กติกาวิเคราะห์/ปรับงบ</b> (ROAS = ยอดขาย ÷ ค่าแอด · ต้อง ≥ 1.6 ถึงคุ้ม เพราะยังมีต้นทุนสินค้า + ค่าพนักงาน)'
+      + '<table class="rbai-tb"><tr><td>ROAS &lt; 1.0</td><td>ขาดทุน → ลดงบ หรือปิด (ยิงเกิน 3 วัน)</td></tr><tr><td>1.0 – 1.59</td><td>ยังไม่คุ้ม → ห้ามเพิ่ม · คงไว้ หรือลด 10–20%</td></tr><tr><td>1.6 – 1.99</td><td>ดี → เพิ่มน้อย +10–20%</td></tr><tr><td>≥ 2.0</td><td>ดีมาก → เพิ่มเยอะ +30–50% · ห้ามปิด</td></tr></table>'
+      + '<b>ข้อยกเว้น</b><br>• %ADS หลังบ้านของสินค้าเกิน 56% → เพิ่มได้ไม่เกิน ×1.2<br>• งบ ≥ 2,000 แต่ ROAS เมื่อวาน &lt; 1.05 → ลด 15%<br>• มีซื้อแต่ยอดขาย 0 (ซื้อปลอม) → ห้ามเพิ่ม<br>• ห้ามปิด: ตัวใหม่ยิงไม่ถึง 3 วัน · ROAS เมื่อวาน ≥ 2 · ฿/ซื้อ ≤ 150<br>• ปัดหลักร้อย ขั้นต่ำ 200 · เป้าทีม %ปิด ≥ 26–30%';
+    if (p && window.rbAiTools && rbAiTools._T.learned_rules) { try { var L = await rbAiTools._T.learned_rules({ product: p }); var lp = L.learned_params || {}; h += '<br><br><b>AI เรียนรู้จากการกรอกของแอดมิน · ' + esc(p) + '</b><br>เรียนจาก ' + (L.learned_from_admin_decisions || 0) + ' ครั้ง · ตรงกับแอดมิน ' + esc(L.agree_with_admin || '-') + '<br>สไตล์แอดมิน: ' + esc(L.admin_style || '-') + '<br>ROAS 3 วันที่ถือว่าดี ' + (lp.good_roas_3d || '-') + ' · ฿/ซื้อที่ดี ≤ ' + (lp.good_cost_per_purchase || '-') + ' · ปิดถ้า ROAS &lt; ' + (lp.close_if_roas_below || '-'); } catch (e) {} }
+    return h + '<div class="rbai-dim">ใช้ตอนกด "🤖 AI กรอกยอดอัตโนมัติ" · ดูการเรียนรู้เต็มที่หน้า "AI เรียนรู้ถึงไหน"' + (p ? '' : ' · พิมพ์ชื่อสินค้าต่อท้ายเพื่อดูที่ AI เรียนรู้ของสินค้านั้น') + '</div>';
+  }
   function promoMenu() { var L = promos(); if (!L.length) return 'ยังโหลดราคาโปรไม่ได้ ลองเปิดหน้า "ราคาและโปรโมชั่นสินค้า" แล้วถามใหม่'; return 'เลือกสินค้าที่อยากดูราคาโปร:<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + L.map(function (p) { return '<button style="font:inherit;font-size:12.5px;border:1px solid #DDD6FE;background:#F5F3FF;color:#5B21B6;border-radius:99px;padding:4px 10px;cursor:pointer" onclick="rbAiChat.send(this.dataset.q)" data-q="ราคาโปร ' + esc(p.n) + '">' + esc(p.n) + '</button>'; }).join('') + '</div>'; }
   function promoAnswer(text) {
     var H = findPromo(text); if (!H.length) return null;
@@ -207,6 +215,7 @@
         var lt = ''; try { var lr = await fetch('https://richbiotech-fb-proxy.ads02.workers.dev/_ai/linerep', { method: 'POST', body: JSON.stringify({ token: localStorage.getItem('rb_auth_token') || '', text: text }) }); var lj = await lr.json(); lt = lj.text || ('ดึงรายงานไม่ได้ (' + (lj.error || lr.status) + ')'); } catch (e) { lt = 'ดึงรายงานไม่ได้ ลองใหม่'; }
         S.busy = false; add(false, '<div style="white-space:pre-wrap">' + esc(lt) + '</div><div class="rbai-dim">รายงานเดียวกับใน LINE · ยอดขาย/ซื้อจาก CasperCall · ค่าแอด/ทักจาก FB</div>'); paintHead(); return;
       }
+      if (/กฎ|กติกา|หลักการ|เกณฑ์/.test(text) && /วิเคราะห์|ปรับงบ|เพิ่มงบ|ลดงบ|กรอก|roas|ยิง|ปิดแคมเปญ/i.test(text) && text.length < 80) { var rq = await rulesAnswer(text); S.busy = false; add(false, rq); paintHead(); return; }
       var qp = (window.rbAiTools && rbAiTools.matchProd) ? rbAiTools.matchProd(text) : '';
       if (qp) S.lastProd = qp; else if (S.lastProd && text.length < 40 && /เมื่อวาน|วันนี้|\d+\s*วัน|สัปดาห์|อาทิตย์|เดือน/.test(text) && /ยอด|ค่าแอด|ใช้เงิน|roas|%ads|ล่ะ|ละ/i.test(text)) qp = S.lastProd;
       if (qp && /ใช้เงิน|ค่าแอด|ยอด(?!เยี่ยม)|roas|%ads|ทัก|ปิดการขาย|สรุปยอด/i.test(text) && !/หน้านี้|บัญชีนี้|แคมเปญนี้|ตัวนี้|วิเคราะห์|ควร|ทำไม|เพราะ/.test(text) && text.length < 80) out = await quickSummary(qp, text);
