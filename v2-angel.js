@@ -151,16 +151,27 @@
   }
 
   /* ---------- หน้า ---------- */
+  // รอบถัดไป: โชว์ปุ่มเมื่อมีคอนเทนต์เข้าเกณฑ์แล้ว (เช่น ตัวที่เริ่มยิงหลังวันที่ 21 ครบ 5 วันหลังวันที่ 25) ให้ทีมกราฟิกเห็นก่อน
+  var NXC = { m: '', t: 0, v: '' };
+  function nextRound(cur) {
+    var p = cur.split('-'), d = new Date(+p[0], +p[1], 1), nx = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+    if (NXC.m === nx && Date.now() - NXC.t < 120000) return NXC.v;
+    var from = addD(mRange(nx)[0], -14), minMap = '';
+    for (var k in (window.fbDataMap || {})) ((window.fbDataMap[k]) || []).forEach(function (x) { if (x.date && (!minMap || x.date < minMap)) minMap = x.date; });
+    var v = '';
+    if (minMap && minMap <= from) { var R = compute(nx); if (R && (R.chat.length || R.roas.length)) v = nx; }
+    NXC = { m: nx, t: Date.now(), v: v }; return v;
+  }
   function gtag(g) { return '<span class="ag-g ' + (g === 'A+' ? 'ap' : g === 'A' ? 'a' : 'b') + '">' + g + '</span>'; }
   function render() {
     var box = document.getElementById('angelView'); if (!box || box.style.display === 'none') return;
     if (!window.FB_HIERARCHY || !window.fbDataMap) { box.innerHTML = '<div class="c2-wrap ai2"><div class="c2-card c2-empty">กำลังโหลดข้อมูล…</div></div>'; return; }
-    var MS = monthsBack(4); if (!S.m) S.m = MS[0];
+    var MS = monthsBack(4), NX = nextRound(MS[0]); if (!S.m) S.m = MS[0]; if (NX) MS.unshift(NX);
     var R = compute(S.m), P = prods(), h = '<div class="c2-wrap ai2 ag">';
     var MR = mRange(S.m), toD = MR[1] < today() ? MR[1] : today();
     h += '<div class="c2-head"><div><h1>คัดนางฟ้า</h1><div class="c2-subhead">คัดคอนเทนต์ประจำเดือนด้วย 2 เกณฑ์ที่แยกกัน · ข้อมูลจาก Facebook</div>' +
       '<div class="ag-range">ช่วงที่คัด: <b>' + dl(MR[0]) + ' ' + (+MR[0].slice(0, 4) + 543) + ' – ' + dl(toD) + ' ' + (+toD.slice(0, 4) + 543) + '</b>' + (toD < MR[1] ? ' <span class="c2-dim">(ถึงวันนี้ · รอบยังไม่จบ)</span>' : '') + ' · ดึงข้อมูลเมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + '<div class="ag-cut">นับเฉพาะคอนเทนต์ที่<b>วันที่แรกในชื่อแคมเปญ ตั้งแต่ ' + (function (s) { var p = s.split('-'); return +p[2] + '/' + (+p[1]) + '/' + String(+p[0] + 543).slice(2); })(cutOf(S.m)) + '</b> เป็นต้นไป · เกณฑ์ทักถูกนับในรอบที่ยิงครบวันที่ 5 (ยังไม่ครบภายในวันที่ 25 → ไปรอบถัดไป)' + (R && (R.ex.old || R.ex.none) ? ' <span class="c2-dim">· ไม่นับ ' + R.ex.old + ' ชิ้นที่วันที่ในชื่อเก่ากว่า · ' + R.ex.none + ' ชิ้นที่ไม่มีวันที่ในชื่อ</span>' : '') + (R && R.ex.dup ? ' <span class="c2-dim">· รวมคอนเทนต์ซ้ำ ' + R.ex.dup + ' แคมเปญ (นับชิ้นเดียว · เปลี่ยน ver ถึงนับใหม่)</span>' : '') + '</div></div></div>' +
-      '<div class="c2-seg" role="group" aria-label="รอบ">' + MS.map(function (m) { return '<button class="' + (S.m === m ? 'on' : '') + '" onclick="angelV2.set(\'m\',\'' + m + '\')">' + mLabel(m) + '</button>'; }).join('') + '</div></div>';
+      '<div class="c2-seg" role="group" aria-label="รอบ">' + MS.map(function (m) { return '<button class="' + (S.m === m ? 'on' : '') + '" onclick="angelV2.set(\'m\',\'' + m + '\')">' + mLabel(m) + (m === NX ? ' <small style="opacity:.75">· รอบหน้า</small>' : '') + '</button>'; }).join('') + '</div></div>';
     h += '<div class="c2-tabs"><button class="' + (S.p < 0 ? 'on' : '') + '" onclick="angelV2.set(\'p\',-1)">ทุกสินค้า</button>' + P.map(function (p, i) { var on = S.p === i; return '<button class="' + (on ? 'on' : '') + '" onclick="angelV2.set(\'p\',' + i + ')"><i style="background:' + (on ? '#fff' : PAL[i % PAL.length]) + '"></i>' + esc(p.product) + '</button>'; }).join('') + '</div>';
     if (!R) {
       var L = LOADING[S.m] || { done: 0, total: 0 };
