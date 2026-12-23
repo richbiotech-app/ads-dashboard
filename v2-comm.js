@@ -195,7 +195,7 @@
       '<div class="cm2-month"><button onclick="commPrevMonth()" aria-label="เดือนก่อน">‹</button><span>' + THAI_MO_SHORT[S.mo - 1] + ' ' + (S.yr + 543) + '</span><button onclick="commNextMonth()" aria-label="เดือนถัดไป">›</button></div></div></div>' +
       '<div id="cm2Sum">' + sumHtml() + '</div>' +
       '<div class="cm2-card cm2-pad"><div class="cm2-h2row"><h2>แนวโน้มค่าคอมรวมทั้งทีม (13 เดือน)</h2><span class="cm2-legend"><i style="background:#2563EB"></i>ค่าคอม <i class="ln"></i>ยอดยิงแอด</span></div><div style="position:relative;height:220px"><canvas id="commTrendChart"></canvas></div></div>' +
-      '<div class="cm2-card" id="cm2Detail"><div class="cm2-pad cm2-dhead"><div class="cm2-h2row"><h2>ตารางรายวัน</h2><div class="cm2-tabs">' + tabs + '</div></div>' +
+      '<div class="cm2-card" id="cm2Detail"><div class="cm2-pad cm2-dhead"><div class="cm2-h2row"><h2>ตารางรายวัน</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="cm2-tabs">' + tabs + '</div><button class="cm2-btn" onclick="commV2.csv()" title="ดาวน์โหลดตารางรายวันของคนที่เลือกเป็นไฟล์ CSV (เปิดใน Excel ได้)">⬇ ดาวน์โหลด CSV <b id="cm2CsvWho">' + esc(S.tab) + '</b></button></div></div>' +
       '<div class="cm2-note"><span class="cm2-sw"></span> ช่องสีเขียว = ดึงจาก CasperCall (ยอดยิง = ค่าแอดที่คีย์ · ยอดขาย = ยอดขายสินค้านั้น) · ' + cInfo +
       (readOnly() ? '' : ' <button class="cm2-link" onclick="commV2.refill()">↻ ดึงจาก Casper ใหม่ (ทับทุกช่อง)</button>') + '</div></div>' +
       '<div id="cm2Table">' + tableHtml(S.tab) + '</div></div>' +
@@ -249,11 +249,40 @@
     var si = document.getElementById('commSaveIndicator');
     if (si) { si.textContent = '✓ บันทึกแล้ว'; si.style.opacity = '1'; clearTimeout(si._t); si._t = setTimeout(function () { si.style.opacity = '0'; }, 2000); }
   }
+  /* ── ดาวน์โหลด CSV ตารางรายวันของคนวิเคราะห์ ── */
+  function csvOf(a) {
+    var prods = COMM_ANALYST_PRODUCTS[a] || [], days = commDays(S.yr, S.mo);
+    var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var h = ['วันที่'];
+    prods.forEach(function (p) { h.push(p + ' ยอดยิง', p + ' ยอดขาย', p + ' %Ads', p + ' คอม'); });
+    h.push('รวมคอมต่อวัน');
+    var out = [h], foot = prods.map(function () { return { sp: 0, rv: 0, com: 0 }; }), grand = 0;
+    days.forEach(function (d) {
+      var row = [d.dk], tot = 0;
+      prods.forEach(function (p, pi) {
+        var r = cell(a, p, d.dk), sp = (r && +r.s) || 0, rv = (r && +r.r) || 0, res = commCalc(sp, rv, p);
+        foot[pi].sp += sp; foot[pi].rv += rv; foot[pi].com += res.com; tot += res.com;
+        row.push(sp || '', rv || '', rv ? (sp / rv * 100).toFixed(1) : '', res.com || 0);
+      });
+      grand += tot; row.push(tot); out.push(row);
+    });
+    var ft = ['รวม'];
+    foot.forEach(function (f) { ft.push(Math.round(f.sp), Math.round(f.rv), f.rv ? (f.sp / f.rv * 100).toFixed(1) : '', f.com); });
+    ft.push(grand); out.push(ft);
+    return '\ufeff' + out.map(function (r) { return r.map(q).join(','); }).join('\r\n');
+  }
   window.commV2 = {
+    csv: function (a) {
+      a = a || S.tab; if (!a) { return; }
+      var blob = new Blob([csvOf(a)], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob), el = document.createElement('a');
+      el.href = url; el.download = 'ค่าคอม-' + a + '-รอบ' + THAI_MO_SHORT[S.mo - 1] + (S.yr + 543) + '.csv';
+      document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(url); el.remove(); }, 1000);
+    },
     tab: function (a, scroll) {
       S.tab = a;
       var t = document.getElementById('cm2Table'); if (t) { t.innerHTML = tableHtml(a); }
       document.querySelectorAll('#cm2Detail .cm2-tabs button').forEach(function (b) { b.classList.toggle('on', b.textContent === a); });
+      var cw = document.getElementById('cm2CsvWho'); if (cw) { cw.textContent = a; }
       if (scroll) { var dd = document.getElementById('cm2Detail'); if (dd) { dd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     },
     inp: function (el) {
