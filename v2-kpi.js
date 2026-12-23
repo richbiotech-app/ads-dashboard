@@ -1,7 +1,7 @@
 /* v2-kpi.js — หน้า "เป้าประจำเดือน" (แทน KPI Overview)
    เป้าเก็บใน monthly-targets.json บน GitHub (ทุกเครื่องเห็นเหมือนกัน)
-   ค่าแอดที่ยิงแล้ว = Facebook (fbDataMap) ตั้งแต่วันที่ 1 ของเดือน
-   %ADS / ยอดขายจริง = CasperCall (เก็บใน _casper ของไฟล์เดียวกัน) */
+   รอบเดือน = 26 ของเดือนก่อน ถึง 25 ของเดือนนั้น (เหมือน CasperCall)
+   ค่าแอด / ยอดขาย / ออเดอร์ / %ADS = CasperCall ทั้งหมด (รวมรายวันจาก 2 เดือนที่รอบคร่อม) */
 (function () {
   'use strict';
   var FILE = 'monthly-targets.json';
@@ -16,12 +16,14 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function curMonth() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+  function curMonth() { var d = new Date(); if (d.getDate() >= 26) d = new Date(d.getFullYear(), d.getMonth() + 1, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
   function shiftMonth(k, n) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
   function mInfo(k) {
-    var p = k.split('-'), y = +p[0], m = +p[1] - 1, days = new Date(y, m + 1, 0).getDate(), now = new Date();
-    var cm = curMonth(), done = k < cm ? days : (k > cm ? 0 : now.getDate() - 1 + (now.getHours() * 60 + now.getMinutes()) / 1440);
-    return { y: y, m: m, days: days, done: done, label: THF[m] + ' ' + (y + 543), short: THM[m], first: k + '-01', last: k + '-' + pad(days), isCur: k === cm, isPast: k < cm };
+    var p = k.split('-'), y = +p[0], m = +p[1] - 1, now = new Date();
+    var fd = new Date(y, m - 1, 26), ld = new Date(y, m, 25), days = Math.round((ld - fd) / 864e5) + 1;
+    var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var cm = curMonth(), done = k < cm ? days : (k > cm ? 0 : Math.round((t0 - fd) / 864e5) + (now.getHours() * 60 + now.getMinutes()) / 1440);
+    return { y: y, m: m, days: days, done: done, label: 'รอบ' + THF[m] + ' ' + (y + 543), range: '26 ' + THM[fd.getMonth()] + ' – 25 ' + THM[m], short: THM[m], first: ymd(fd), last: ymd(ld), isCur: k === cm, isPast: k < cm };
   }
   function B(n) { return '฿' + Math.round(n || 0).toLocaleString('en-US'); }
   function M(n) { n = n || 0; return Math.abs(n) >= 1e6 ? '฿' + (n / 1e6).toFixed(2) + 'M' : (Math.abs(n) >= 1e3 ? '฿' + Math.round(n / 1000) + 'K' : '฿' + Math.round(n)); }
@@ -91,7 +93,8 @@
   }
   var LIVE = {}, WORKER = 'https://richbiotech-fb-proxy.ads02.workers.dev';
   window._kpiCasperReset = function () { for (var m in LIVE) { LIVE[m].t = 0; } try { if (document.getElementById('kpiV2View') || S.month) liveCasper(S.month); } catch (e) {} };
-  function liveCasper(month) {
+  function liveCasper(month) { liveCasper1(shiftMonth(month, -1)); liveCasper1(month); }
+  function liveCasper1(month) {
     var L = LIVE[month] || (LIVE[month] = { t: 0, busy: false, d: null });
     if (L.busy || Date.now() - L.t < 10 * 60000) return;
     var tk = ''; try { tk = localStorage.getItem('rb_auth_token') || ''; } catch (e) {}
@@ -102,16 +105,32 @@
       .then(function (d) { L.busy = false; if (d && d.prods) { L.d = d; if (!S.editing) render(); } })
       .catch(function () { L.busy = false; });
   }
+  /* รวมรายวันของรอบ 26–25 จากข้อมูล 2 เดือน */
   function casperOf(month, product) {
-    var L = LIVE[month]; if (L && L.d && L.d.prods) return L.d.prods[product] || null;
-    var c = DATA && DATA._casper && DATA._casper[month]; return c && c[product] || null;
+    var info = mInfo(month), A = LIVE[shiftMonth(month, -1)], B2 = LIVE[month];
+    if (!(A && A.d && A.d.daily) || !(B2 && B2.d && B2.d.daily)) return null;
+    var o = { adsAmt: 0, sales: 0, orders: 0, through: '' }, any = false;
+    [A.d, B2.d].forEach(function (d) {
+      Object.keys(d.daily).forEach(function (dt) {
+        if (dt < info.first || dt > info.last) return;
+        var v = d.daily[dt][product]; if (!v) return;
+        any = true; o.adsAmt += +v.a || 0; o.sales += +v.s || 0; o.orders += +v.o || 0; if (dt > o.through) o.through = dt;
+      });
+    });
+    return any ? o : null;
+  }
+  function casperThroughOf(month) {
+    var info = mInfo(month), t = '';
+    [LIVE[shiftMonth(month, -1)], LIVE[month]].forEach(function (L) { if (L && L.d && L.d.through) { var x = L.d.adsThrough && L.d.adsThrough < L.d.through ? L.d.adsThrough : L.d.through; if (x > t) t = x; } });
+    if (t > info.last) t = info.last; if (t && t < info.first) t = '';
+    return t;
   }
 
   function compute(list, info, month) {
     var pace = info.days ? info.done / info.days : 0;
     return list.map(function (r, i) {
-      var fb = fbSpend(r.product, info), c = casperOf(month, r.product);
-      var spend = fb ? fb.spend : 0;
+      var fb = null, c = casperOf(month, r.product);
+      var spend = c ? c.adsAmt : 0;
       var prog = r.target ? spend / r.target : 0;
       var fc = info.done >= 1 ? spend / info.done * info.days : 0;
       var adsA = c && c.sales ? c.adsAmt / c.sales * 100 : null;
@@ -156,6 +175,8 @@
     if (!S.month) S.month = curMonth();
     liveCasper(S.month);
     var info = mInfo(S.month), h = '';
+    var cth = casperThroughOf(S.month);
+    if (cth && !info.isPast) info.done = Math.round((new Date(cth + 'T00:00:00') - new Date(info.first + 'T00:00:00')) / 864e5) + 1;
     var monthData = DATA && DATA.months[S.month];
     var list = S.editing ? S.draft : (monthData && monthData.items) || null;
     var lastH = DATA && DATA._history.length ? DATA._history[DATA._history.length - 1] : null;
@@ -163,7 +184,7 @@
     h += '<div class="k2-head"><div><h1>เป้าประจำเดือน</h1><div class="k2-sub">' +
       (DATA ? 'เก็บบนเซิร์ฟเวอร์ · แก้จากเครื่องไหน ทุกเครื่องเห็นเหมือนกัน' + (lastH ? ' · แก้ล่าสุด ' + esc(fmtT(lastH.t)) + ' โดย ' + esc(lastH.by) : '') : (ERR ? '<span class="k2-bad">' + esc(ERR) + '</span> <button class="k2-link" onclick="kpiV2.reload()">ลองใหม่</button>' : 'กำลังโหลดเป้า…')) +
       '</div></div><div class="k2-tools">' +
-      '<div class="k2-month"><button aria-label="เดือนก่อน" onclick="kpiV2.month(-1)">‹</button><span>' + info.label + '</span><button aria-label="เดือนถัดไป" onclick="kpiV2.month(1)">›</button></div>';
+      '<div class="k2-month"><button aria-label="เดือนก่อน" onclick="kpiV2.month(-1)">‹</button><span title="' + info.range + '">' + info.label + ' <small style="opacity:.6;font-weight:400">(' + info.range + ')</small></span><button aria-label="เดือนถัดไป" onclick="kpiV2.month(1)">›</button></div>';
     if (S.editing) h += '<button class="k2-btn" onclick="kpiV2.cancel()">ยกเลิก</button><button class="k2-btn k2-ok" ' + (S.saving ? 'disabled' : '') + ' onclick="kpiV2.save()">' + (S.saving ? 'กำลังบันทึก…' : 'บันทึกเป้า') + '</button>';
     else if (list) h += '<button class="k2-btn k2-pri" onclick="kpiV2.edit()">แก้ไขเป้า</button>';
     h += '</div></div>';
@@ -191,9 +212,9 @@
     h += '<div class="k2-kpis">' +
       kcard('ยิงแล้ว / เป้า', M(k.spend), 'เป้า ' + M(k.target) + ' · ' + P(k.target ? k.spend / k.target : 0) + ' (ควรถึง ' + P(pace) + ')', bar(k.target ? k.spend / k.target : 0, pace, '#2563EB')) +
       kcard('%ADS ทำได้', k.adsA == null ? '–' : '<span class="' + (k.adsA > k.adsT ? 'k2-bad' : 'k2-good') + '">' + k.adsA.toFixed(1) + '%</span>', 'เป้า ' + k.adsT.toFixed(1) + '% · CasperCall' + (casperThrough ? ' ถึง ' + dshort(casperThrough) : '')) +
-      kcard('ยอดขายจริง', k.nC ? M(k.cSales) : '–', 'ต้องได้ทั้งเดือน ' + M(k.needSales) + (k.nC < k.n ? ' · มียอด ' + k.nC + '/' + k.n + ' สินค้า' : '')) +
-      kcard('คาดการณ์ค่าแอดสิ้นเดือน', info.done >= 1 ? M(k.fc) : '–', info.done >= 1 ? P(k.target ? k.fc / k.target : 0) + ' ของเป้า ถ้ายิงเท่าตอนนี้' : 'ยังไม่เริ่มเดือน') +
-      kcard('ต้องยิงต่อวันที่เหลือ', remainDays ? M(Math.max(k.target - k.spend, 0) / remainDays) : '–', remainDays ? 'เหลือ ' + remainDays + ' วัน · ตอนนี้เฉลี่ย ' + M(info.done >= 1 ? k.spend / info.done : 0) + '/วัน' : 'จบเดือนแล้ว') +
+      kcard('ยอดขายจริง', k.nC ? M(k.cSales) : '–', 'ต้องได้ทั้งรอบ ' + M(k.needSales) + (k.nC < k.n ? ' · มียอด ' + k.nC + '/' + k.n + ' สินค้า' : '')) +
+      kcard('คาดการณ์ค่าแอดจบรอบ', info.done >= 1 ? M(k.fc) : '–', info.done >= 1 ? P(k.target ? k.fc / k.target : 0) + ' ของเป้า ถ้ายิงเท่าตอนนี้' : 'ยังไม่เริ่มรอบ') +
+      kcard('ต้องยิงต่อวันที่เหลือ', remainDays ? M(Math.max(k.target - k.spend, 0) / remainDays) : '–', remainDays ? 'เหลือ ' + remainDays + ' วัน · ตอนนี้เฉลี่ย ' + M(info.done >= 1 ? k.spend / info.done : 0) + '/วัน' : 'จบรอบแล้ว') +
       '</div>';
 
     // แถบรายคน
@@ -223,8 +244,8 @@
     var ord = shown.slice().sort(function (a, b) { return (b.r.target || 0) - (a.r.target || 0); });
     var E = S.editing;
     var prodOpts = (window.FB_HIERARCHY || []).map(function (p) { return p.product; });
-    h += '<div class="k2-card k2-pad"><div class="k2-h2row"><h2>ทุกสินค้า (เรียงตามเป้ายอดยิง มาก→น้อย)</h2><span class="k2-note">' + (E ? 'แก้ในช่องสีฟ้า แล้วกด บันทึกเป้า ด้านบน' : 'ค่าแอดจาก Facebook อัปเดตตามข้อมูลล่าสุดที่แดชบอร์ดดึง · %ADS จาก CasperCall') + '</span></div>' +
-      '<div class="k2-scroll"><table class="k2-t"><thead><tr><th>สินค้า</th><th>คนวิเคราะห์</th><th class="r">เป้ายอดยิง</th><th class="r">ยิงแล้ว</th><th style="width:150px">ความคืบหน้า</th><th class="r">คาดการณ์สิ้นเดือน</th><th class="r">%ADS เป้า</th><th class="r">%ADS ทำได้</th><th class="r">CAC เป้า</th><th class="r">CAC ทำได้</th><th>สถานะ</th>' + (E ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    h += '<div class="k2-card k2-pad"><div class="k2-h2row"><h2>ทุกสินค้า (เรียงตามเป้ายอดยิง มาก→น้อย)</h2><span class="k2-note">' + (E ? 'แก้ในช่องสีฟ้า แล้วกด บันทึกเป้า ด้านบน' : 'รอบ ' + info.range + ' · ค่าแอด ยอดขาย %ADS จาก CasperCall ทั้งหมด' + (cth ? ' (ถึง ' + dshort(cth) + ')' : ' · กำลังโหลด…')) + '</span></div>' +
+      '<div class="k2-scroll"><table class="k2-t"><thead><tr><th>สินค้า</th><th>คนวิเคราะห์</th><th class="r">เป้ายอดยิง</th><th class="r">ยิงแล้ว</th><th style="width:150px">ความคืบหน้า</th><th class="r">คาดการณ์จบรอบ</th><th class="r">%ADS เป้า</th><th class="r">%ADS ทำได้</th><th class="r">CAC เป้า</th><th class="r">CAC ทำได้</th><th>สถานะ</th>' + (E ? '<th></th>' : '') + '</tr></thead><tbody>' +
       ord.map(function (x) {
         var r = x.r, col = colorOf(r.who, allP), i = x.i;
         var who = E ? '<input class="k2-in" list="k2People" value="' + esc(r.who) + '" onchange="kpiV2.set(' + i + ',\'who\',this.value)" aria-label="คนวิเคราะห์ ' + esc(r.product) + '" style="width:96px">' : '<b><i class="k2-dot" style="background:' + col + '"></i>' + esc(r.who) + '</b>';
