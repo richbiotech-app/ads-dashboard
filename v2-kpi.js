@@ -108,20 +108,24 @@
   /* รวมรายวันของรอบ 26–25 จากข้อมูล 2 เดือน */
   function casperOf(month, product) {
     var info = mInfo(month), A = LIVE[shiftMonth(month, -1)], B2 = LIVE[month];
-    if (!(A && A.d && A.d.daily) || !(B2 && B2.d && B2.d.daily)) return null;
+    var ready = (A && A.d && A.d.daily) && (B2 && B2.d && B2.d.daily);
     var o = { adsAmt: 0, sales: 0, orders: 0, through: '' }, any = false;
-    [A.d, B2.d].forEach(function (d) {
+    if (ready) [A.d, B2.d].forEach(function (d) {
       Object.keys(d.daily).forEach(function (dt) {
         if (dt < info.first || dt > info.last) return;
         var v = d.daily[dt][product]; if (!v) return;
         any = true; o.adsAmt += +v.a || 0; o.sales += +v.s || 0; o.orders += +v.o || 0; if (dt > o.through) o.through = dt;
       });
     });
+    // ยอดรวมทีม CS + CS แชท (ขายส่ง) จากหน้า CasperCall (ถ้ามีและใหม่พอ) ใช้แทน
+    var cs = DATA && DATA._casperCS && DATA._casperCS[month] && DATA._casperCS[month].p && DATA._casperCS[month].p[product];
+    if (cs && (!any || cs.th >= o.through)) return { adsAmt: +cs.a || 0, sales: +cs.s || 0, orders: +cs.o || 0, through: cs.th, cs: true };
     return any ? o : null;
   }
   function casperThroughOf(month) {
     var info = mInfo(month), t = '';
     [LIVE[shiftMonth(month, -1)], LIVE[month]].forEach(function (L) { if (L && L.d && L.d.through) { var x = L.d.adsThrough && L.d.adsThrough < L.d.through ? L.d.adsThrough : L.d.through; if (x > t) t = x; } });
+    var C = DATA && DATA._casperCS && DATA._casperCS[month]; if (C && C.th && C.th > t) t = C.th;
     if (t > info.last) t = info.last; if (t && t < info.first) t = '';
     return t;
   }
@@ -244,7 +248,7 @@
     var ord = shown.slice().sort(function (a, b) { return (b.r.target || 0) - (a.r.target || 0); });
     var E = S.editing;
     var prodOpts = (window.FB_HIERARCHY || []).map(function (p) { return p.product; });
-    h += '<div class="k2-card k2-pad"><div class="k2-h2row"><h2>ทุกสินค้า (เรียงตามเป้ายอดยิง มาก→น้อย)</h2><span class="k2-note">' + (E ? 'แก้ในช่องสีฟ้า แล้วกด บันทึกเป้า ด้านบน' : 'รอบ ' + info.range + ' · ค่าแอด ยอดขาย %ADS จาก CasperCall ทั้งหมด' + (cth ? ' (ถึง ' + dshort(cth) + ')' : ' · กำลังโหลด…')) + '</span></div>' +
+    h += '<div class="k2-card k2-pad"><div class="k2-h2row"><h2>ทุกสินค้า (เรียงตามเป้ายอดยิง มาก→น้อย)</h2><span class="k2-note">' + (E ? 'แก้ในช่องสีฟ้า แล้วกด บันทึกเป้า ด้านบน' : 'รอบ ' + info.range + ' · ค่าแอด ยอดขาย %ADS จาก CasperCall ทั้งหมด' + (DATA && DATA._casperCS && DATA._casperCS[S.month] ? ' · ยอดขายรวมทีม CS + CS แชท (ขายส่ง) ดึงเมื่อ ' + esc(fmtT(DATA._casperCS[S.month].at)) : '') + (cth ? ' (ถึง ' + dshort(cth) + ')' : ' · กำลังโหลด…')) + '</span></div>' +
       '<div class="k2-scroll"><table class="k2-t"><thead><tr><th>สินค้า</th><th>คนวิเคราะห์</th><th class="r">เป้ายอดยิง</th><th class="r">ยิงแล้ว</th><th style="width:150px">ความคืบหน้า</th><th class="r">คาดการณ์จบรอบ</th><th class="r">%ADS เป้า</th><th class="r">%ADS ทำได้</th><th class="r">CAC เป้า</th><th class="r">CAC ทำได้</th><th>สถานะ</th>' + (E ? '<th></th>' : '') + '</tr></thead><tbody>' +
       ord.map(function (x) {
         var r = x.r, col = colorOf(r.who, allP), i = x.i;
