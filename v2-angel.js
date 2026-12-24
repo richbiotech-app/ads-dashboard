@@ -106,6 +106,89 @@
     list.forEach(function (x) { var k = contentKey(x.c), o = by[k]; if (!o) { by[k] = x; x.dups = []; out.push(x); return; } if (rank(x) < rank(o)) { x.dups = o.dups.concat([o]); o.dups = []; out[out.indexOf(o)] = x; by[k] = x; } else o.dups.push(x); ex.dup++; });
     return out;
   }
+
+  /* ---------- ล็อกผล (ผู้ใช้สั่ง 24 ธ.ค.): ชิ้นที่ผ่านเกณฑ์แล้ว เก็บเกรด+ค่าคอมไว้ใน angel-locks.json · เปิดหน้าครั้งต่อไปไม่ลดลง (ขึ้นได้) ---------- */
+  var LKF = 'angel-locks.json', LKAPI = 'https://api.github.com/repos/richbiotech-app/ads-dashboard/contents/' + LKF;
+  var LK = null, LKSHA = null, LKT = 0, LKBUSY = false, LKQ = {}, STAB = { n: -1, t: 0 };
+  function lkPat() { try { return localStorage.getItem('_ghPAT') || (window._nw ? window._nw.join('') : ''); } catch (e) { return ''; } }
+  function lkHdr(raw) { return { Authorization: 'token ' + lkPat(), Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json' }; }
+  function lkLoad(force) {
+    if (!force && Date.now() - LKT < 120000) return; LKT = Date.now();
+    var u = LKAPI + '?ref=main&t=' + Date.now();
+    Promise.all([fetch(u, { headers: lkHdr(false), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }), fetch(u, { headers: lkHdr(true), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })])
+      .then(function (res) { var j = res[1] || { m: {} }; j.m = j.m || {}; var ch = JSON.stringify(j) !== JSON.stringify(LK); LK = j; LKSHA = res[0] && res[0].sha; if (ch) render(); }).catch(function () { if (!LK) LK = { m: {} }; });
+  }
+  var GIX = { 'A+': 0, A: 1, B: 2 };
+  function lkOf(m) { return (LK && LK.m && LK.m[m]) || { chat: {}, roas: {} }; }
+  // ใช้ผลที่ล็อก: ชิ้นที่ล็อกแล้วเกรดไม่ลด · ชิ้นที่หายไปจากข้อมูลใหม่ก็ยังนับ
+  function lkApply(m, chat, roas, cm, info) {
+    var L = lkOf(m);
+    function cOf(acc, name, src) {
+      var c = cm[acc + '|' + name]; if (c) return c;
+      var ai = info[acc] || { pi: -1, prod: src.prod || '', page: '', disp: acc, mgr: src.mgr || 'ไม่ระบุ' };
+      return { acc: acc, name: name, days: {}, first: src.first || '', pi: ai.pi, prod: ai.prod, page: ai.page, disp: ai.disp, mgr: ai.mgr, nd: '' };
+    }
+    Object.keys(L.chat || {}).forEach(function (k) {
+      var l = L.chat[k], x = chat.filter(function (y) { return y.c.acc + '|' + y.c.name === k; })[0];
+      if (x && x.grade && x.done && GIX[x.grade[0]] <= GIX[l.g]) { x.lk = true; return; }
+      var rule = ruleOf(l.prod) || (x && x.rule) || { name: '', g: [] }, gr = rule.g.filter(function (g) { return g[0] === l.g; })[0] || [l.g, 0, 0, l.com];
+      if (!x) { var c = cOf(l.acc, l.name, l); x = { c: c, rule: rule, n: 5 }; chat.push(x); }
+      x.grade = gr; x.done = true; x.s = l.s; x.ch = l.ch; x.cpc = l.cpc; x.end = l.end || x.end; if (l.first && !x.c.first) x.c.first = l.first; x.n = 5; x.lk = true; x.lkHeld = true;
+    });
+    Object.keys(L.roas || {}).forEach(function (k) {
+      var l = L.roas[k], x = roas.filter(function (y) { return y.c.acc + '|' + y.c.name === k; })[0];
+      if (x && x.b.gi <= l.gi) { x.lk = true; return; }
+      var b = { gi: l.gi, grade: ROAS_RULES[l.gi], from: l.from, ro: l.ro, s: l.s, v: l.v, minS: l.minS, ch: l.ch || 0 };
+      if (x) { x.b = b; x.lk = true; x.lkHeld = true; } else roas.push({ c: cOf(l.acc, l.name, l), b: b, lk: true, lkHeld: true });
+    });
+  }
+  // จำชิ้นใหม่ที่ผ่าน → บันทึก (เฉพาะตอนข้อมูลโหลดนิ่งแล้ว)
+  function lkCollect(m, chat, roas) {
+    if (!LK || !lkPat()) return;
+    var n = 0; for (var a in (window.fbDataMap || {})) n += (window.fbDataMap[a] || []).length;
+    if (n !== STAB.n) { STAB = { n: n, t: Date.now() }; clearTimeout(lkCollect._t); lkCollect._t = setTimeout(function () { try { render(); } catch (e) {} }, 50000); return; }
+    if (Date.now() - STAB.t < 45000) { clearTimeout(lkCollect._t); lkCollect._t = setTimeout(function () { try { render(); } catch (e) {} }, 46000 - (Date.now() - STAB.t)); return; }
+    var L = lkOf(m), add = 0;
+    chat.forEach(function (x) {
+      if (!x.grade || !x.done || x.lkHeld) return; var k = x.c.acc + '|' + x.c.name, o = L.chat[k];
+      var cnt = 0; for (var i = 0; i < 5; i++) if (x.c.days[addD(x.c.first, i)]) cnt++; if (cnt < 3) return; // ข้อมูลรายวันไม่ครบ ไม่ล็อก
+      if (o && GIX[o.g] <= GIX[x.grade[0]]) return;
+      (LKQ[m] = LKQ[m] || { chat: {}, roas: {} }).chat[k] = { g: x.grade[0], com: x.grade[3], s: Math.round(x.s), ch: x.ch, cpc: Math.round(x.cpc * 100) / 100, first: x.c.first, end: x.end, acc: x.c.acc, name: x.c.name, prod: x.c.prod, mgr: x.c.mgr, at: new Date().toISOString() }; add++;
+    });
+    roas.forEach(function (x) {
+      if (x.lkHeld) return; var k = x.c.acc + '|' + x.c.name, o = L.roas[k];
+      if (o && o.gi <= x.b.gi) return;
+      (LKQ[m] = LKQ[m] || { chat: {}, roas: {} }).roas[k] = { gi: x.b.gi, g: x.b.grade[0], com: x.b.grade[3], from: x.b.from, ro: Math.round(x.b.ro * 100) / 100, s: Math.round(x.b.s), v: Math.round(x.b.v), minS: Math.round(x.b.minS), ch: x.b.ch, acc: x.c.acc, name: x.c.name, prod: x.c.prod, mgr: x.c.mgr, at: new Date().toISOString() }; add++;
+    });
+    if (add) lkSave();
+  }
+  function lkSave() {
+    if (LKBUSY) return; LKBUSY = true;
+    var q = LKQ; LKQ = {};
+    function attempt(n) {
+      var u = LKAPI + '?ref=main&t=' + Date.now();
+      return Promise.all([fetch(u, { headers: lkHdr(false), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }), fetch(u, { headers: lkHdr(true), cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })]).then(function (res) {
+        var j = res[1] || { m: {} }; j.m = j.m || {};
+        Object.keys(q).forEach(function (m) {
+          var T = j.m[m] = j.m[m] || { chat: {}, roas: {} }; T.chat = T.chat || {}; T.roas = T.roas || {};
+          Object.keys(q[m].chat).forEach(function (k) { var o = T.chat[k], v = q[m].chat[k]; if (!o || GIX[v.g] < GIX[o.g]) { v.by = (function () { try { return sessionStorage.getItem('rb_username') || ''; } catch (e) { return ''; } })(); T.chat[k] = v; } });
+          Object.keys(q[m].roas).forEach(function (k) { var o = T.roas[k], v = q[m].roas[k]; if (!o || v.gi < o.gi) T.roas[k] = v; });
+        });
+        j.updatedAt = new Date().toISOString();
+        var body = { message: 'angel locks ' + j.updatedAt, content: btoa(unescape(encodeURIComponent(JSON.stringify(j, null, 1)))) };
+        if (res[0] && res[0].sha) body.sha = res[0].sha;
+        return fetch(LKAPI, { method: 'PUT', headers: { Authorization: 'token ' + lkPat(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+          if (r.ok) { LK = j; return true; }
+          if ((r.status === 409 || r.status === 422) && n < 3) return attempt(n + 1);
+          throw new Error('HTTP ' + r.status);
+        });
+      });
+    }
+    attempt(0).catch(function () { Object.keys(q).forEach(function (m) { var d = LKQ[m] = LKQ[m] || { chat: {}, roas: {} }; Object.assign(d.chat, q[m].chat); Object.assign(d.roas, q[m].roas); }); })
+      .then(function () { LKBUSY = false; });
+  }
+  function lkTag(x) { return x.lk ? '<span class="ag-st g" title="ผ่านเกณฑ์แล้ว ล็อกเกรดและค่าคอมไว้ ตัวเลข Facebook เปลี่ยนภายหลังก็ไม่ลด' + (x.lkHeld ? ' (ตอนนี้ข้อมูลใหม่ต่ำกว่าเกรดที่ล็อก)' : '') + '">🔒 ล็อกแล้ว</span>' : ''; }
+
   function compute(m) {
     var rows = rowsFor(m); if (!rows) return null;
     var rg = mRange(m), info = accInfo(), T = today(), cm = {};
@@ -143,6 +226,8 @@
       }
       if (best && okName(c)) roas.push({ c: c, b: best });
     });
+    lkCollect(m, chat, roas);
+    lkApply(m, chat, roas, cm, info);
     // ไม่นับคอนเทนต์ซ้ำ (เลขแคมเปญต่างกันแต่ชื่อเดียวกัน · ver ต่างกันนับแยก) เก็บตัวที่ดีที่สุด
     var GI = { 'A+': 0, A: 1, B: 2 };
     chat = dedupe(chat, function (x) { return (x.grade && x.done ? 0 : 10) + (x.grade ? GI[x.grade[0]] : 3) + (x.cpc || 999) / 10000; }, ex);
@@ -167,7 +252,7 @@
     var box = document.getElementById('angelView'); if (!box || box.style.display === 'none') return;
     if (!window.FB_HIERARCHY || !window.fbDataMap) { box.innerHTML = '<div class="c2-wrap ai2"><div class="c2-card c2-empty">กำลังโหลดข้อมูล…</div></div>'; return; }
     var MS = monthsBack(4), NX = nextRound(MS[0]); if (!S.m) S.m = MS[0]; if (NX) MS.unshift(NX);
-    var R = compute(S.m), P = prods(), h = '<div class="c2-wrap ai2 ag">';
+    lkLoad(); var R = compute(S.m), P = prods(), h = '<div class="c2-wrap ai2 ag">';
     var MR = mRange(S.m), toD = MR[1] < today() ? MR[1] : today(), FUT = today() < MR[0]; if (FUT) toD = MR[1];
     h += '<div class="c2-head"><div><h1>คัดนางฟ้า</h1><div class="c2-subhead">คัดคอนเทนต์ประจำเดือนด้วย 2 เกณฑ์ที่แยกกัน · ข้อมูลจาก Facebook</div>' +
       '<div class="ag-range">ช่วงที่คัด: <b>' + dl(MR[0]) + ' ' + (+MR[0].slice(0, 4) + 543) + ' – ' + dl(toD) + ' ' + (+toD.slice(0, 4) + 543) + '</b>' + (FUT ? ' <span class="c2-dim">(รอบหน้า · ตัวที่เริ่มยิงวันที่ 22–25 ยิงครบ 5 วันหลังวันที่ 25 จึงมานับรอบนี้ · ยังเป็นตัวที่รอผล)</span>' : toD < MR[1] ? ' <span class="c2-dim">(ถึงวันนี้ · รอบยังไม่จบ)</span>' : '') + ' · ดึงข้อมูลเมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + '<div class="ag-cut">นับเฉพาะคอนเทนต์ที่<b>วันที่แรกในชื่อแคมเปญ ตั้งแต่ ' + (function (s) { var p = s.split('-'); return +p[2] + '/' + (+p[1]) + '/' + String(+p[0] + 543).slice(2); })(cutOf(S.m)) + '</b> เป็นต้นไป · เกณฑ์ทักถูกนับในรอบที่ยิงครบวันที่ 5 (ยังไม่ครบภายในวันที่ 25 → ไปรอบถัดไป)' + (R && (R.ex.old || R.ex.none) ? ' <span class="c2-dim">· ไม่นับ ' + R.ex.old + ' ชิ้นที่วันที่ในชื่อเก่ากว่า · ' + R.ex.none + ' ชิ้นที่ไม่มีวันที่ในชื่อ</span>' : '') + (R && R.ex.dup ? ' <span class="c2-dim">· รวมคอนเทนต์ซ้ำ ' + R.ex.dup + ' แคมเปญ (นับชิ้นเดียว · เปลี่ยน ver ถึงนับใหม่)</span>' : '') + '</div></div></div>' +
@@ -205,7 +290,7 @@
       h += '<div class="c2-scroll"><table class="c2-t ai2-t"><thead><tr><th>เกรด</th><th>แคมเปญ</th><th>สินค้า · เพจ · ผู้ดูแล</th><th>ช่วงที่ดู (วันที่ 1–5)</th><th class="r">ค่าแอด 5 วัน</th><th class="r">คนทัก 5 วัน</th><th class="r">ต้นทุน/ทัก</th><th>เกณฑ์ที่ผ่าน</th><th class="r">ค่าคอม</th></tr></thead><tbody>';
       chat.forEach(function (x, xi) {
         var c = x.c, g = x.grade;
-        h += '<tr><td>' + (g ? gtag(g[0]) : '') + (x.done ? '' : '<span class="ai2-tag none">วันที่ ' + x.n + '/5</span>') + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'chat\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'chat\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + stTag(c) + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
+        h += '<tr><td>' + (g ? gtag(g[0]) : '') + lkTag(x) + (x.done ? '' : '<span class="ai2-tag none">วันที่ ' + x.n + '/5</span>') + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'chat\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'chat\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + stTag(c) + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
           '<td><b>' + esc(c.prod) + '</b><div class="c2-dim ai2-sm">' + esc(c.page) + '</div><span class="ag-mgt' + (c.mgr === 'ไม่ระบุ' ? ' none' : '') + '">' + esc(c.mgr) + '</span></td><td class="ai2-nw">' + dl(c.first) + ' – ' + dl(x.end) + '</td>' +
           '<td class="r">' + B(x.s) + '</td><td class="r">' + I(x.ch) + '</td><td class="r"><b>' + B(x.cpc) + '</b></td>' +
           '<td class="ai2-sm">' + (g ? esc(x.rule.name) + ': ≤ ฿' + g[1] + ' · ≥ ' + g[2] + ' คน' : '<span class="c2-dim">' + (x.done ? 'ไม่ผ่าน' : 'ยังไม่ครบ 5 วัน · คนทักยังไม่ถึงขั้นต่ำ') + '</span>') + '</td>' +
@@ -219,7 +304,7 @@
       h += '<div class="c2-scroll"><table class="c2-t ai2-t"><thead><tr><th>เกรด</th><th>แคมเปญ</th><th>สินค้า · เพจ · ผู้ดูแล</th><th>3 วันที่ผ่าน</th><th class="r">งบต่ำสุด/วัน</th><th class="r">ค่าแอด 3 วัน</th><th class="r">ยอดขาย 3 วัน</th><th class="r">ROAS</th><th class="r">ค่าคอม</th></tr></thead><tbody>';
       roas.forEach(function (x, xi) {
         var c = x.c, b = x.b;
-        h += '<tr><td>' + gtag(b.grade[0]) + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'roas\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'roas\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + stTag(c) + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
+        h += '<tr><td>' + gtag(b.grade[0]) + lkTag(x) + '</td><td class="ai2-name"><button class="ag-clip" title="ไปที่แคมเปญนี้ในหน้า Facebook Ads: ' + esc(c.name) + '" onclick="angelV2.go(\'roas\',' + xi + ')">' + esc(c.name) + '</button><button class="ag-vbtn" title="ดูคลิป" onclick="angelV2.clip(\'roas\',' + xi + ')">▶ ดูคลิป</button><span class="c2-dim ai2-sm">' + esc(c.disp) + '</span>' + stTag(c) + (x.dups && x.dups.length ? '<span class="ag-dup" title="' + esc(x.dups.map(function (d) { return d.c.name; }).join('\n')) + '">ซ้ำอีก ' + x.dups.length + ' แคมเปญ · นับชิ้นเดียว</span>' : '') + '</td>' +
           '<td><b>' + esc(c.prod) + '</b><div class="c2-dim ai2-sm">' + esc(c.page) + '</div><span class="ag-mgt' + (c.mgr === 'ไม่ระบุ' ? ' none' : '') + '">' + esc(c.mgr) + '</span></td><td class="ai2-nw">' + dl(b.from) + ' – ' + dl(addD(b.from, 2)) + '</td>' +
           '<td class="r">' + B(b.minS) + '</td><td class="r">' + B(b.s) + '</td><td class="r">' + B(b.v) + '</td><td class="r"><span class="c2-pill g">' + b.ro.toFixed(2) + '</span></td><td class="r"><b class="c2-good">' + B(b.grade[3]) + '</b></td></tr>';
       });
@@ -328,7 +413,8 @@
   window.angelV2 = { go: go, data: function (m) { return compute(m || S.m || monthsBack(4)[0]); },
     set: function (k, v) { S[k] = v; render(); if (k !== 'tab') window.scrollTo(0, 0); },
     q: function (v) { S.q = v; clearTimeout(qT); qT = setTimeout(function () { S._f = true; render(); }, 250); },
-    csv: csv, render: render, open: open, clip: clip, closeClip: closeClip
+    csv: csv, render: render, open: open, clip: clip, closeClip: closeClip,
+    locks: function () { return LK; }, lockNow: function (m) { STAB.t = 0; var r = compute(m || S.m); return r ? Object.keys(LKQ).length : -1; }
   };
 
   var ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>';
