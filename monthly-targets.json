@@ -95,89 +95,89 @@
     {
      "product": "THE LORD",
      "who": "ปาย",
-     "target": 1100000,
-     "ads": 58,
+     "target": 870000,
+     "ads": 55,
      "cac": 0
     },
     {
      "product": "JUDO",
      "who": "ปาย",
-     "target": 1100000,
-     "ads": 58,
+     "target": 700000,
+     "ads": 40,
      "cac": 0
     },
     {
      "product": "Sopink",
      "who": "พิม",
-     "target": 1100000,
+     "target": 960000,
      "ads": 51,
      "cac": 0
     },
     {
      "product": "Wolf",
      "who": "พิม",
-     "target": 1350000,
+     "target": 1170000,
      "ads": 51,
      "cac": 0
     },
     {
      "product": "เจ้าขุน",
      "who": "มอส",
-     "target": 900000,
-     "ads": 58,
+     "target": 950000,
+     "ads": 62,
      "cac": 0
     },
     {
      "product": "OlymplusMax",
      "who": "ปาย",
-     "target": 120000,
+     "target": 45000,
      "ads": 40,
      "cac": 0
     },
     {
      "product": "Heavenplus+",
      "who": "ปาย",
-     "target": 450000,
+     "target": 260000,
      "ads": 50,
      "cac": 0
     },
     {
      "product": "Olymplus",
      "who": "ปาย",
-     "target": 1500000,
+     "target": 1150000,
      "ads": 40,
      "cac": 0
     },
     {
      "product": "LIV CARE",
      "who": "ปาย",
-     "target": 140000,
+     "target": 55000,
      "ads": 60,
      "cac": 0
     },
     {
      "product": "BLING&SYN",
      "who": "ปาย",
-     "target": 100000,
+     "target": 110000,
      "ads": 65,
      "cac": 0
     },
     {
      "product": "Dragon Blood",
      "who": "มอส",
-     "target": 500000,
+     "target": 280000,
      "ads": 65,
      "cac": 0
     },
     {
      "product": "ขุนแผน",
      "who": "บุ๋มบิ๋ม",
-     "target": 5000000,
-     "ads": 50,
+     "target": 3450000,
+     "ads": 43,
      "cac": 0
     }
    ],
-   "updatedAt": "2026-12-01T04:20:03.766Z",
+   "updatedAt": "2026-12-24T04:22:30.767Z",
    "updatedBy": "Claude (ตามที่นรุตม์ชัยสั่ง)"
   }
  },
@@ -223,6 +223,12 @@
    "by": "Claude",
    "month": "2026-12",
    "txt": "ปรับเป้า ธ.ค. 2569 ตามตารางใหม่ (ยอดยิงรวม 13,360,000 · ยอดขายรวม ~26.26M): THE LORD 1000000→1100000, JUDO 1000000→1100000, Sopink 1000000→1100000, Wolf 1250000→1350000, เจ้าขุน 855000→900000, OlymplusMax 90000→120000, Heavenplus+ 400000→450000, LIV CARE 120000→140000, Dragon Blood 350000→500000"
+  },
+  {
+   "t": "2026-12-24T04:22:30.767Z",
+   "by": "Claude (ตามที่นรุตม์ชัยสั่ง)",
+   "month": "2026-12",
+   "note": "เป้าธ.ค. 2569 (เป้าใหม่ 10 ล้าน): THE LORD 1100000/58%→870000/55% · JUDO 1100000/58%→700000/40% · Sopink 1100000/51%→960000/51% · Wolf 1350000/51%→1170000/51% · เจ้าขุน 900000/58%→950000/62% · OlymplusMax 120000/40%→45000/40% · Heavenplus+ 450000/50%→260000/50% · Olymplus 1500000/40%→1150000/40% · LIV CARE 140000/60%→55000/60% · BLING&SYN 100000/65%→110000/65% · Dragon Blood 500000/65%→280000/65% · ขุนแผน 5000000/50%→3450000/43%"
   }
  ],
  "_casper": {
