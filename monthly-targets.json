@@ -93,31 +93,31 @@
   "2026-12": {
    "items": [
     {
-     "product": "THE LORD",
-     "who": "ปาย",
-     "target": 870000,
-     "ads": 55,
+     "product": "ขุนแผน",
+     "who": "บุ๋มบิ๋ม",
+     "target": 3400000,
+     "ads": 39,
      "cac": 0
     },
     {
-     "product": "JUDO",
+     "product": "Olymplus",
      "who": "ปาย",
-     "target": 700000,
-     "ads": 40,
-     "cac": 0
-    },
-    {
-     "product": "Sopink",
-     "who": "พิม",
-     "target": 960000,
-     "ads": 51,
+     "target": 1165000,
+     "ads": 35,
      "cac": 0
     },
     {
      "product": "Wolf",
      "who": "พิม",
      "target": 1170000,
-     "ads": 51,
+     "ads": 49,
+     "cac": 0
+    },
+    {
+     "product": "Sopink",
+     "who": "พิม",
+     "target": 920000,
+     "ads": 44,
      "cac": 0
     },
     {
@@ -128,57 +128,57 @@
      "cac": 0
     },
     {
-     "product": "OlymplusMax",
+     "product": "THE LORD",
      "who": "ปาย",
-     "target": 45000,
-     "ads": 40,
+     "target": 910000,
+     "ads": 51,
+     "cac": 0
+    },
+    {
+     "product": "JUDO",
+     "who": "ปาย",
+     "target": 680000,
+     "ads": 36,
      "cac": 0
     },
     {
      "product": "Heavenplus+",
      "who": "ปาย",
-     "target": 260000,
-     "ads": 50,
-     "cac": 0
-    },
-    {
-     "product": "Olymplus",
-     "who": "ปาย",
-     "target": 1150000,
-     "ads": 40,
-     "cac": 0
-    },
-    {
-     "product": "LIV CARE",
-     "who": "ปาย",
-     "target": 55000,
-     "ads": 60,
-     "cac": 0
-    },
-    {
-     "product": "BLING&SYN",
-     "who": "ปาย",
-     "target": 110000,
-     "ads": 65,
+     "target": 250000,
+     "ads": 37,
      "cac": 0
     },
     {
      "product": "Dragon Blood",
      "who": "มอส",
-     "target": 280000,
+     "target": 270000,
      "ads": 65,
      "cac": 0
     },
     {
-     "product": "ขุนแผน",
-     "who": "บุ๋มบิ๋ม",
-     "target": 3450000,
-     "ads": 43,
+     "product": "BLING&SYN",
+     "who": "ปาย",
+     "target": 250000,
+     "ads": 65,
+     "cac": 0
+    },
+    {
+     "product": "LIV CARE",
+     "who": "ปาย",
+     "target": 200000,
+     "ads": 50,
+     "cac": 0
+    },
+    {
+     "product": "OlymplusMax",
+     "who": "ปาย",
+     "target": 200000,
+     "ads": 50,
      "cac": 0
     }
    ],
-   "updatedAt": "2026-12-24T04:22:30.767Z",
-   "updatedBy": "Claude (ตามที่นรุตม์ชัยสั่ง)"
+   "updatedAt": "2026-12-25T11:24:11.759Z",
+   "updatedBy": "Claude (ตามที่ Mos สั่ง)"
   },
   "2027-01": {
    "items": [
@@ -331,6 +331,12 @@
    "by": "Claude (ตามที่ Mos สั่ง)",
    "month": "2027-01",
    "txt": "ปรับเป้า ม.ค. 2570: THE LORD 920000/51%→910000/51% · รวมยอดยิง 10,365,000 · ยอดขายเป้า 24,006,321"
+  },
+  {
+   "t": "2026-12-25T11:24:11.760Z",
+   "by": "Claude (ตามที่ Mos สั่ง)",
+   "month": "2026-12",
+   "txt": "ปรับเป้า ธ.ค. 2569 เป็นชุดเดียวกับเป้า ม.ค. 70 (ยอดยิงรวม 10,365,000 · ยอดขายเป้า 24,006,321): ขุนแผน 3450000/43%→3400000/39% · Olymplus 1150000/40%→1165000/35% · Wolf 1170000/51%→1170000/49% · Sopink 960000/51%→920000/44% · เจ้าขุน 950000/62%→950000/62% · THE LORD 870000/55%→910000/51% · JUDO 700000/40%→680000/36% · Heavenplus+ 260000/50%→250000/37% · Dragon Blood 280000/65%→270000/65% · BLING&SYN 110000/65%→250000/65% · LIV CARE 55000/60%→200000/50% · OlymplusMax 45000/40%→200000/50%"
   }
  ],
  "_casper": {
