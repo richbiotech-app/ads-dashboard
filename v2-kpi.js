@@ -92,8 +92,23 @@
     return { spend: s, through: maxD };
   }
   var LIVE = {}, WORKER = 'https://richbiotech-fb-proxy.ads02.workers.dev';
-  window._kpiCasperReset = function () { for (var m in LIVE) { LIVE[m].t = 0; } try { if (document.getElementById('kpiV2View') || S.month) liveCasper(S.month); } catch (e) {} };
-  function liveCasper(month) { liveCasper1(shiftMonth(month, -1)); liveCasper1(month); }
+  window._kpiCasperReset = function () { for (var m in LIVE) { LIVE[m].t = 0; } for (var m2 in RANGE) { RANGE[m2].t = 0; } try { if (document.getElementById('kpiV2View') || S.month) liveCasper(S.month); } catch (e) {} };
+  function liveCasper(month) { liveCasper1(shiftMonth(month, -1)); liveCasper1(month); liveRange(month); }
+  /* ยอดรวมทุกช่องทาง (CS + CS แชท) ของทั้งรอบ ดึงสดจาก Casper ผ่าน Worker /_casper/range — ไม่ต้องรอตั้งเวลา */
+  var RANGE = {};
+  function liveRange(month) {
+    var R = RANGE[month] || (RANGE[month] = { t: 0, busy: false, d: null });
+    if (R.busy || Date.now() - R.t < 10 * 60000) return;
+    var info = mInfo(month), y = new Date(); y.setDate(y.getDate() - 1);
+    var to = ymd(y); if (to > info.last) to = info.last; if (to < info.first) return;
+    var tk = ''; try { tk = localStorage.getItem('rb_auth_token') || ''; } catch (e) {}
+    if (!tk) return;
+    R.busy = true; R.t = Date.now();
+    fetch(WORKER + '/_casper/range', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tk, from: info.first, to: to }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { R.busy = false; if (d && d.p) { d.th = d.adsThrough && d.adsThrough < d.to ? d.adsThrough : d.to; R.d = d; if (!S.editing) render(); } })
+      .catch(function () { R.busy = false; });
+  }
   function liveCasper1(month) {
     var L = LIVE[month] || (LIVE[month] = { t: 0, busy: false, d: null });
     if (L.busy || Date.now() - L.t < 10 * 60000) return;
@@ -117,6 +132,8 @@
         any = true; o.adsAmt += +v.a || 0; o.sales += +v.s || 0; o.orders += +v.o || 0; if (dt > o.through) o.through = dt;
       });
     });
+    var RG = RANGE[month] && RANGE[month].d, rp = RG && RG.p && RG.p[product];
+    if (rp) return { adsAmt: +rp.a || 0, sales: +rp.s || 0, orders: +rp.o || 0, through: RG.th, cs: true };
     // ยอดรวมทีม CS + CS แชท (ขายส่ง) จากหน้า CasperCall (ถ้ามีและใหม่พอ) ใช้แทน
     var cs = DATA && DATA._casperCS && DATA._casperCS[month] && DATA._casperCS[month].p && DATA._casperCS[month].p[product];
     if (cs && (!any || cs.th >= o.through)) return { adsAmt: +cs.a || 0, sales: +cs.s || 0, orders: +cs.o || 0, through: cs.th, cs: true };
@@ -126,6 +143,7 @@
     var info = mInfo(month), t = '';
     [LIVE[shiftMonth(month, -1)], LIVE[month]].forEach(function (L) { if (L && L.d && L.d.through) { var x = L.d.adsThrough && L.d.adsThrough < L.d.through ? L.d.adsThrough : L.d.through; if (x > t) t = x; } });
     var C = DATA && DATA._casperCS && DATA._casperCS[month]; if (C && C.th && C.th > t) t = C.th;
+    var RG = RANGE[month] && RANGE[month].d; if (RG && RG.th && RG.th > t) t = RG.th;
     if (t > info.last) t = info.last; if (t && t < info.first) t = '';
     return t;
   }
