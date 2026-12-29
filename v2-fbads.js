@@ -147,7 +147,8 @@
     Object.keys(cm).forEach(function (k) { if (!m[k] && live(cm[k])) m[k] = []; });
     var camps = Object.keys(m).map(function (k) { return { name: k, a: agg(m[k]), info: cm[k] || {} }; });
     camps.sort(function (x, y) { return y.a.spend - x.a.spend || (live(x.info) ? -1 : 1); });
-    var h = header(S.h.displayName, esc(S.pg.name) + ' · ' + esc(acc));
+    var _am = (window.FB_ACCOUNTS_META || []).filter(function (x) { return x.name === acc; })[0], _aid = _am && _am.id ? String(_am.id).replace(/^act_/, '') : '';
+    var h = header(S.h.displayName, esc(S.pg.name) + ' · ' + esc(acc) + (_aid ? ' · เลขบัญชีโฆษณา <b style="user-select:all">' + esc(_aid) + '</b>' : ''));
     if (!a.spend) h += '<div class="v2-banner v2-b-mute"><b>ช่วงนี้ยังไม่มีค่าใช้จ่าย</b> — แคมเปญเปิดอยู่ ' + camps.filter(function (c) { return live(c.info); }).length + ' ตัว · ลองเลือกช่วง 7 วัน</div>';
     else if (a.roas < 1) h += '<div class="v2-banner v2-b-bad"><b>ROAS ' + a.roas.toFixed(2) + ' — ขาดทุนในช่วงนี้</b> · ดูแคมเปญที่ใช้เงินมากแต่ยังไม่มีคนซื้อด้านล่าง</div>';
     h += kpis(a, [['CTR', a.imp ? a.ctr.toFixed(2) + '%' : '–', ''], ['การแสดงผล', int(a.imp), '']]);
