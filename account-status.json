@@ -212,5 +212,15 @@
         "LucyDynham"
       ]
     }
+  },
+  "JUDO||JUDO ตัวช่วยหนุ่มลั้นลา||JUDO ตัวช่วยหนุ่มลั้นลา Account": {
+    "reason": "disabled",
+    "ts": 1798793394285,
+    "meta": {
+      "product": "JUDO",
+      "page": "JUDO ตัวช่วยหนุ่มลั้นลา",
+      "name": "JUDO ตัวช่วยหนุ่มลั้นลา Account",
+      "adAccounts": []
+    }
   }
 }
