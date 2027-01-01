@@ -200,5 +200,17 @@
       "name": "JUDO เพิ่มรอบกระหน่ำ Account",
       "adAccounts": []
     }
+  },
+  "JUDO||JUDO ผงม่วงกู้น้องชาย||Lucy Dynham": {
+    "reason": "restricted",
+    "ts": 1798793313165,
+    "meta": {
+      "product": "JUDO",
+      "page": "JUDO ผงม่วงกู้น้องชาย",
+      "name": "Lucy Dynham",
+      "adAccounts": [
+        "LucyDynham"
+      ]
+    }
   }
 }
