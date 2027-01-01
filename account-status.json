@@ -190,5 +190,15 @@
         "AudinOrecleave"
       ]
     }
+  },
+  "JUDO||JUDO เพิ่มรอบกระหน่ำ||JUDO เพิ่มรอบกระหน่ำ Account": {
+    "reason": "disabled",
+    "ts": 1798793281870,
+    "meta": {
+      "product": "JUDO",
+      "page": "JUDO เพิ่มรอบกระหน่ำ",
+      "name": "JUDO เพิ่มรอบกระหน่ำ Account",
+      "adAccounts": []
+    }
   }
 }
